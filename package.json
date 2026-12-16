@@ -1,0 +1,39 @@
+{
+  "name": "tetrastar",
+  "private": true,
+  "type": "module",
+  "workspaces": [
+    "frontend",
+    "backend"
+  ],
+  "engines": {
+    "node": ">=24.12.0"
+  },
+  "scripts": {
+    "dev": "concurrently -k -n api,web \"npm run dev -w backend\" \"npm run dev -w frontend\"",
+    "build": "npm run build --workspaces",
+    "start": "npm start -w backend",
+    "lint": "eslint . --max-warnings 0",
+    "format": "prettier --write .",
+    "format:check": "prettier --check .",
+    "typecheck": "npm run typecheck --workspaces && tsc --noEmit",
+    "test": "npm run test:unit",
+    "test:e2e": "playwright test",
+    "check:deps": "depcruise --output-type err-long --config .dependency-cruiser.js frontend/src backend/src",
+    "test:unit": "vitest run",
+    "check": "npm run format:check && npm run lint && npm run typecheck && npm run check:deps && npm run test:unit && npm run build"
+  },
+  "devDependencies": {
+    "@eslint/js": "^10.0.1",
+    "@playwright/test": "^1.66.0",
+    "@types/node": "^24.19.5",
+    "concurrently": "^10.1.0",
+    "dependency-cruiser": "^18.9.1",
+    "eslint": "^10.17.0",
+    "eslint-plugin-react-hooks": "^7.1.1",
+    "prettier": "^3.10.3",
+    "typescript": "^6.0.3",
+    "typescript-eslint": "^8.76.0",
+    "vitest": "^5.1.2"
+  }
+}
