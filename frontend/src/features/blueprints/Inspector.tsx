@@ -15,7 +15,9 @@ import {
 } from "@/shared/components/ui/dropdown-menu";
 import { Input } from "@/shared/components/ui/input";
 import { Label } from "@/shared/components/ui/label";
-import { Textarea } from "@/shared/components/ui/textarea";
+import { TemplateEditor } from "./TemplateEditor";
+import { Variables } from "./Variables";
+import { availableReferences } from "./domain/templates";
 import { IconButton } from "@/shared/components/ui/icon-button";
 import { Button } from "@/shared/components/ui/button";
 import { Separator } from "@/shared/components/ui/separator";
@@ -28,6 +30,7 @@ import {
   useNodes,
   renameNode,
   setPrompt,
+  setOutputTemplate,
   connect,
 } from "./state";
 import { NodeIcon } from "./Nodes";
@@ -80,6 +83,11 @@ export function Inspector({ onDelete }: { onDelete: (id: string) => void }) {
             )}
             <h3 className="text-base font-semibold">
               {node ? `${node.type} node` : "Connection"}
+              {node && (
+                <code className="block text-xs font-normal text-muted-foreground">
+                  {node.referenceKey}
+                </code>
+              )}
             </h3>
             <IconButton
               className="ml-auto text-muted-foreground hover:bg-destructive/10 hover:text-destructive"
@@ -100,17 +108,20 @@ export function Inspector({ onDelete }: { onDelete: (id: string) => void }) {
                   onChange={(event) => renameNode(node.id, event.target.value)}
                 />
               </div>
-              {node.type === "Codex" && (
-                <div className="space-y-2">
-                  <Label htmlFor="prompt">Prompt</Label>
-                  <Textarea
-                    id="prompt"
-                    className="min-h-40 max-h-[42svh] resize-y leading-5"
-                    placeholder="Describe the task for Codex…"
-                    value={node.prompt}
-                    onChange={(event) => setPrompt(node.id, event.target.value)}
-                  />
-                </div>
+              {node.type === "Input" ? (
+                <Variables id={node.id} variables={node.variables} />
+              ) : (
+                <TemplateEditor
+                  label={node.type === "Codex" ? "Prompt" : "Output template"}
+                  value={node.type === "Codex" ? node.prompt : node.template}
+                  onChange={(text) =>
+                    node.type === "Codex"
+                      ? setPrompt(node.id, text)
+                      : setOutputTemplate(node.id, text)
+                  }
+                  groups={availableReferences({ nodes, links }, node.id)}
+                  labels={labels}
+                />
               )}
               {(next || targets.length > 0) && (
                 <div className="space-y-3 border-t pt-4">

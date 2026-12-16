@@ -28,9 +28,17 @@ The goal is to design and manage blueprints visually, with Codex as the first pl
 
 ## Development status
 
-**Early development.** Edit one in-memory blueprint. Click a palette item or drag it onto the canvas, then connect an outgoing port to an incoming port. Select nodes to edit their names and Codex prompts. You can move nodes, pan, zoom, fit the graph and delete nodes or connections.
+**Early development.** Edit one in-memory blueprint. Click a palette item or drag it onto the canvas, then connect an outgoing port to an incoming port. Select a node to edit its name and configuration. You can move nodes, pan, zoom, fit the graph and delete nodes or connections.
 
 Drafts are lost on reload. Disconnected nodes are allowed, and connections must form sequential chains without cycles. Storage, execution and Codex integration are still planned. No Codex setup is required.
+
+### Variables and references
+
+Select an Input and choose **Add variable** to declare a string with a description, required flag and optional default. Choose **Save variable** to commit it. An enabled blank default means the empty string. Names are case-sensitive, unique per Input and must match `[A-Za-z_][A-Za-z0-9_]*`.
+
+In a Codex prompt or Output template, **Insert reference** lists variables and future Codex results from all earlier nodes in the connected chain. Insert at the caret or replace selected text. You can also type `{{input_1.task}}` or `{{codex_1.output}}` directly. Each node’s key appears below its type in the inspector. It survives display name changes and is never reassigned during the draft.
+
+Double braces delimit exactly two identifiers separated by a period, without spaces. The inspector flags malformed or unavailable references and preserves the text through edits and disconnections. You can keep editing while warnings are present. The domain resolver substitutes each occurrence once, treats supplied strings literally (including empty strings) and leaves malformed or missing tokens intact. The editor does not collect values or run templates.
 
 ## Getting started
 

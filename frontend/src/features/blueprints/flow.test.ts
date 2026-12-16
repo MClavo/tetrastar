@@ -21,9 +21,15 @@ it("protects the initial collections exposed by the selector hooks", () => {
 });
 
 it("reuses edges across prompt edits and updates their labels and selection when needed", () => {
-  const a = createNode("a", "Input");
-  const b = { id: "b", type: "Codex", name: "Codex", prompt: "" } as const;
-  const c = createNode("c", "Output");
+  const a = createNode("a", "Input", 1);
+  const b = {
+    id: "b",
+    referenceKey: "codex_1",
+    type: "Codex",
+    name: "Codex",
+    prompt: "",
+  } as const;
+  const c = createNode("c", "Output", 3);
   const first = { id: "first", source: "a", target: "b" };
   const second = { id: "second", source: "b", target: "c" };
   const labels = nodeLabels({ a, b, c });
@@ -40,9 +46,9 @@ it("reuses edges across prompt edits and updates their labels and selection when
 
 it("distinguishes blank names without colliding with an explicit numbered name", () => {
   const labels = nodeLabels({
-    a: { ...createNode("a", "Codex"), name: "" },
-    b: { ...createNode("b", "Codex"), name: " " },
-    c: { ...createNode("c", "Codex"), name: "Unnamed Codex (1)" },
+    a: { ...createNode("a", "Codex", 1), name: "" },
+    b: { ...createNode("b", "Codex", 2), name: " " },
+    c: { ...createNode("c", "Codex", 3), name: "Unnamed Codex (1)" },
   });
   expect(labels.get("c")).toBe("Unnamed Codex (1)");
   expect(new Set(labels.values()).size).toBe(3);

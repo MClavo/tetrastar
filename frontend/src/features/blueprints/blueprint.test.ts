@@ -1,19 +1,20 @@
-import { expect, it } from "vitest";
+import { expect, expectTypeOf, it } from "vitest";
 import {
   createNode,
   connectionError,
   type Blueprint,
+  type Variable,
 } from "./domain/blueprint";
 import { addNode, connect, deleteElement } from "./state";
 
 const chain: Blueprint = {
   name: "Draft",
   nodes: {
-    start: createNode("start", "Input"),
-    a: createNode("a", "Codex"),
-    b: createNode("b", "Codex"),
-    c: createNode("c", "Codex"),
-    end: createNode("end", "Output"),
+    start: createNode("start", "Input", 1),
+    a: createNode("a", "Codex", 1),
+    b: createNode("b", "Codex", 2),
+    c: createNode("c", "Codex", 3),
+    end: createNode("end", "Output", 1),
   },
   links: [
     { id: "first", source: "a", target: "b" },
@@ -21,20 +22,37 @@ const chain: Blueprint = {
   ],
 };
 
+it("preserves readonly keys and the selected node type", () => {
+  const codex = createNode("2", "Codex", 1);
+  expectTypeOf(codex)
+    .pick<"referenceKey">()
+    .toEqualTypeOf<{ readonly referenceKey: string }>();
+  expectTypeOf(codex.type).toEqualTypeOf<"Codex">();
+  expectTypeOf(codex.prompt).toBeString();
+  expectTypeOf(createNode("1", "Input", 1).variables).toEqualTypeOf<
+    readonly Variable[]
+  >();
+  expectTypeOf(createNode("3", "Output", 1).template).toBeString();
+});
 it("creates only the configuration for each node type", () => {
-  expect(createNode("1", "Input")).toEqual({
+  expect(createNode("1", "Input", 1)).toEqual({
     id: "1",
+    variables: [],
+    referenceKey: "input_1",
     name: "Input",
     type: "Input",
   });
-  expect(createNode("2", "Codex")).toEqual({
+  expect(createNode("2", "Codex", 1)).toEqual({
     id: "2",
+    referenceKey: "codex_1",
     name: "Codex",
     type: "Codex",
     prompt: "",
   });
-  expect(createNode("3", "Output")).toEqual({
+  expect(createNode("3", "Output", 1)).toEqual({
     id: "3",
+    template: "",
+    referenceKey: "output_1",
     name: "Output",
     type: "Output",
   });

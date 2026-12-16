@@ -1,6 +1,17 @@
-type BaseNode = { id: string; name: string };
+export type Variable = Readonly<{
+  name: string;
+  description: string;
+  required: boolean;
+  defaultValue?: string;
+}>;
+
+type BaseNode = { id: string; name: string; readonly referenceKey: string };
 export type BlueprintNode = BaseNode &
-  ({ type: "Input" } | { type: "Codex"; prompt: string } | { type: "Output" });
+  (
+    | { type: "Input"; variables: readonly Variable[] }
+    | { type: "Codex"; prompt: string }
+    | { type: "Output"; template: string }
+  );
 export type NodeType = BlueprintNode["type"];
 export type Link = { id: string; source: string; target: string };
 export type Blueprint = {
@@ -9,13 +20,32 @@ export type Blueprint = {
   links: Link[];
 };
 
-export function createNode(id: string, type: NodeType): BlueprintNode {
-  return type === "Codex"
-    ? { id, type, name: type, prompt: "" }
-    : { id, type, name: type };
+export function createNode<T extends NodeType>(
+  id: string,
+  type: T,
+  ordinal: number,
+): Extract<BlueprintNode, { type: T }>;
+export function createNode(
+  id: string,
+  type: NodeType,
+  ordinal: number,
+): BlueprintNode {
+  const base = {
+    id,
+    name: type,
+    referenceKey: type.toLowerCase() + "_" + ordinal,
+  };
+  switch (type) {
+    case "Input":
+      return { ...base, type, variables: [] };
+    case "Codex":
+      return { ...base, type, prompt: "" };
+    case "Output":
+      return { ...base, type, template: "" };
+  }
 }
 
-type Graph = {
+export type Graph = {
   nodes: Readonly<Record<string, Readonly<BlueprintNode>>>;
   links: readonly Readonly<Link>[];
 };

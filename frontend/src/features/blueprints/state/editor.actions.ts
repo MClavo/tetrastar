@@ -2,7 +2,9 @@ import {
   connectionError,
   createNode,
   type NodeType,
+  type Variable,
 } from "../domain/blueprint";
+import { variableError } from "../domain/templates";
 import { editor } from "./editor.store";
 
 export function renameBlueprint(name: string) {
@@ -13,7 +15,11 @@ export function renameBlueprint(name: string) {
 export function addNode(type: NodeType, position: { x: number; y: number }) {
   const id = crypto.randomUUID();
   editor.setState((state) => {
-    state.blueprint.nodes[id] = createNode(id, type);
+    const node = createNode(id, type, ++state.issued[type]);
+    state.blueprint.nodes[id] =
+      node.type === "Input"
+        ? { ...node, variables: [...node.variables] }
+        : node;
     state.layout[id] = { position: { ...position } };
     state.selectedId = id;
     state.error = null;
@@ -32,6 +38,41 @@ export function setPrompt(id: string, prompt: string) {
     if (node?.type === "Codex") node.prompt = prompt;
   });
 }
+export function setOutputTemplate(id: string, template: string) {
+  editor.setState(({ blueprint }) => {
+    const node = blueprint.nodes[id];
+    if (node?.type === "Output") node.template = template;
+  });
+}
+
+export function saveVariable(
+  id: string,
+  variable: Variable,
+  original?: string,
+) {
+  editor.setState(({ blueprint }) => {
+    const node = blueprint.nodes[id];
+    if (
+      node?.type !== "Input" ||
+      variableError(node.variables, variable.name, original)
+    )
+      return;
+    if (original === undefined) node.variables.push({ ...variable });
+    else {
+      const index = node.variables.findIndex((v) => v.name === original);
+      if (index >= 0) node.variables[index] = { ...variable };
+    }
+  });
+}
+
+export function removeVariable(id: string, name: string) {
+  editor.setState(({ blueprint }) => {
+    const node = blueprint.nodes[id];
+    if (node?.type === "Input")
+      node.variables = node.variables.filter((v) => v.name !== name);
+  });
+}
+
 export function connect(source: string, target: string) {
   editor.setState((state) => {
     state.error = connectionError(state.blueprint, source, target);
