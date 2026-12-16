@@ -16,7 +16,7 @@ export function App() {
   }, []);
   return (
     <main className="grid min-h-svh place-content-center gap-2 text-center">
-      <h1 className="text-4xl font-semibold tracking-tight">Tetrastar</h1>
+      <h1 className="text-xl font-semibold tracking-tight">Tetrastar</h1>
       <p role="status" className="text-sm text-muted-foreground">
         {status}
       </p>
