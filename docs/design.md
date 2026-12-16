@@ -1,23 +1,33 @@
 # Tetrastar UI
 
-Run `npm run dev` and open [the playground](http://127.0.0.1:5173/?ui) on the Vite port. Use the configured `FRONTEND_PORT` if overridden. The normal root shows backend health. Vite excludes the playground module from production.
+Keep the graph at the center of the desktop workspace. Use [Dify](https://dify.ai/) for node composition and contextual editing, and [Linear](https://linear.app/) for restrained surfaces, typography and compact controls. Show only actions that work. Give each piece of information one clear home.
 
-Use [the live examples](../frontend/src/app/Playground.tsx) and import individual Base Nova components from `@/shared/components/ui/<name>`. Keep variants in their owning components. Wrap tooltip examples in `TooltipProvider`, label icon buttons and associate supplementary tooltip text with `aria-describedby`.
+## Foundations
 
-## Surfaces and emphasis
+[Theme tokens](../frontend/src/index.css) define light defaults and a dark-first palette. Set the theme on the document root so menus and dialogs in portals inherit it. Use semantic utilities in features and define color values in the theme.
 
-Keep the desktop UI dense and quiet. Use thin separators and small corners instead of shadows. [The stylesheet](../frontend/src/index.css) defines light defaults and the initial dark theme selected on the document root.
+| Role       | Tokens and usage                                                                                                                                 |
+| ---------- | ------------------------------------------------------------------------------------------------------------------------------------------------ |
+| Workspace  | `background` for the canvas, `panel` for docked chrome, `card` for nodes                                                                         |
+| Layers     | `muted` for inset summaries, `field` for editing, `popover` for floating controls and overlays                                                   |
+| Boundaries | `border` between regions, `strong-border` on raised surfaces, `input` around fields. Use `shadow-floating` sparingly on raised surfaces          |
+| Text       | Use each surface's foreground or `foreground` on the shell. Reserve `muted-foreground` for supporting text                                       |
+| Actions    | Use `primary` for the main action, `secondary` for quieter actions and pressed toggles, `accent` for hover and menu highlights, `ring` for focus |
+| Feedback   | Pair success, warning, info and destructive colors with text or an accessible label. Keep deletion quiet until interaction                       |
 
-- Use `bg-background` for the workspace, `bg-card` for panels and `bg-popover` for floating surfaces. Pair each with its foreground. Use `border-border` for divisions and `border-input` for field boundaries.
-- Reserve `primary` for the main action, `secondary` for lower emphasis and `accent` for hover and selection. Use `text-muted-foreground` for supporting copy and `ring` for visible keyboard focus.
-- Use the success, warning, destructive and info Badge variants with text. Reserve destructive actions for loss of data. The dark destructive and info colors are lighter than the starting palette to keep small text readable on tinted surfaces.
+Use Geist Variable. Default to 13px/20px (`text-sm`), 12px for metadata and 14px for node titles. Use medium weight for labels and semibold for headings. Use tabular numerals for zoom and monospace for code. Start with 4px spacing increments, 8px gaps, 16px panel insets, 28–32px controls and 16px Lucide icons. Prefer 6–8px control corners and 11px node corners.
 
-## Density
+## Editor
 
-Use Geist Variable at `text-sm` (14px), `text-xs` for metadata and `font-mono` for code, identifiers and logs. Prefer 32px default or 28px small controls, 4–6px corners, 8px gaps and 16px Lucide icons. Preserve the focus outline and allow room for its offset.
+- Keep the mark and editable blueprint name together. Panel toggles stay visible even when both sides are closed. Expose draft limitations on hover and focus, and keep backend status in the library footer.
+- Use one compact button per library entry. Support click, keyboard activation and drag to place. Let panels scroll independently. Keep zoom and fit in the lower left of the canvas.
+- The inspector follows selection. Give the node identity and deletion control a shared row, then show labeled fields and any available next node or connection choices. Show both endpoints for a selected edge. Full values stay editable even when canvas summaries are clipped.
+- Use the shared [node presentation](../frontend/src/features/blueprints/Nodes.tsx) across the library, graph and inspector. Pair distinct icon shapes with mint Input, violet Codex and amber Output tokens. Show the type under custom names. Clamp prompts to two lines. Keep handles aligned with the header as content grows.
+- Keep the dot grid quieter than edges. Use a stronger outline for selection, an offset outline for keyboard focus, and a dashed preview and highlighted ports while connecting. Keep the inspector's keyboard connection menu available alongside dragging.
+- Import React Flow CSS once in its own `xyflow` layer before components and utilities. Map public `--xy-*` variables to theme tokens. Keep graph styling and geometry out of the domain.
 
-## Future React Flow integration
+## Extending and checking
 
-React Flow 13 ships `@xyflow/react/dist/style.css` inside the `xyflow` cascade layer. When adding the editor, declare layer order before imports (`@layer theme, base, xyflow, components, utilities;`) and import that stylesheet once without nesting it in another layer. The ancestor `.dark` sets the flow color scheme. Leave `forceColorMode` unset and use an explicit `.light` ancestor for a future forced light theme.
+Reuse [Base Nova controls](../frontend/src/shared/components/ui/) and keep variants with their component. Use `IconButton` inside a `TooltipProvider` for labeled icon actions. Associate fields with labels, preserve visible focus and disabled states, and return focus to a useful target when controls disappear. Aim for 4.5:1 text contrast and 3:1 for focus indicators.
 
-Override public variables on `.react-flow` in the components layer. Map `--xy-background-color` to `var(--background)`, `--xy-node-background-color` to `var(--card)` and `--xy-edge-stroke-selected` to `var(--primary)`. Leave library `-default` fallbacks intact.
+Run `npm run dev` and open [the playground](http://127.0.0.1:5173/?ui) on the configured Vite port. Its theme switch affects only this development preview. Update the [examples](../frontend/src/app/Playground.tsx) with shared changes. Check the real editor with keyboard and pointer, long values, connected nodes and a narrow desktop viewport at multiple zoom levels.

@@ -1,13 +1,14 @@
-import type { ReactNode } from "react";
+import { useState, type ReactNode } from "react";
 import {
-  Asterisk,
   CheckCircle2,
   ChevronDown,
   CircleAlert,
   CircleHelp,
   Copy,
   Info,
+  Minus,
   Plus,
+  Scan,
   Trash2,
   TriangleAlert,
 } from "lucide-react";
@@ -31,6 +32,7 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@/shared/components/ui/dropdown-menu";
+import { IconButton } from "@/shared/components/ui/icon-button";
 import { Input } from "@/shared/components/ui/input";
 import { Label } from "@/shared/components/ui/label";
 import {
@@ -55,13 +57,19 @@ import {
   TooltipProvider,
   TooltipTrigger,
 } from "@/shared/components/ui/tooltip";
+import { Brand } from "./Brand";
 
 const swatches = [
   ["Background", "bg-background"],
+  ["Panel", "bg-panel"],
   ["Card", "bg-card"],
+  ["Muted", "bg-muted"],
+  ["Field", "bg-field"],
   ["Popover", "bg-popover"],
   ["Border", "bg-border"],
+  ["Strong border", "bg-strong-border"],
   ["Accent", "bg-accent"],
+  ["Secondary", "bg-secondary"],
   ["Primary", "bg-primary"],
   ["Foreground", "bg-foreground"],
   ["Muted text", "bg-muted-foreground"],
@@ -71,14 +79,16 @@ const swatches = [
   ["Warning", "bg-warning"],
   ["Destructive", "bg-destructive"],
   ["Info", "bg-info"],
+  ["Edge", "bg-edge"],
+  ["Input node", "bg-node-input"],
+  ["Codex node", "bg-node-codex"],
+  ["Output node", "bg-node-output"],
 ];
 
 function Section({ title, children }: { title: string; children: ReactNode }) {
   return (
     <section className="space-y-4 p-5">
-      <h2 className="text-xs font-semibold tracking-wider text-muted-foreground uppercase">
-        {title}
-      </h2>
+      <h2 className="text-sm font-semibold">{title}</h2>
       {children}
     </section>
   );
@@ -91,7 +101,7 @@ function Foundations() {
         <div className="space-y-2">
           <p className="text-xl font-semibold tracking-tight">Geist Variable</p>
           <p className="font-medium">Interface label</p>
-          <p className="text-muted-foreground">
+          <p className="text-xs text-muted-foreground">
             Supporting text and descriptions
           </p>
           <code className="block font-mono text-xs text-primary">
@@ -101,7 +111,7 @@ function Foundations() {
       </Section>
       <Separator />
       <Section title="Semantic colors">
-        <ul className="grid grid-cols-2 gap-3">
+        <ul className="grid grid-cols-2 gap-2 text-xs">
           {swatches.map(([name, color]) => (
             <li key={name} className="flex items-center gap-2">
               <span
@@ -117,6 +127,7 @@ function Foundations() {
 }
 
 function Actions() {
+  const [zoom, setZoom] = useState(100);
   return (
     <div>
       <Section title="Buttons">
@@ -147,6 +158,34 @@ function Actions() {
           </Button>
         </div>
         <Button disabled>Disabled</Button>
+      </Section>
+      <Separator />
+      <Section title="Floating controls">
+        <div className="inline-flex items-center gap-1 rounded-lg border border-strong-border bg-popover p-1 text-popover-foreground shadow-floating">
+          <IconButton
+            label="Zoom out"
+            disabled={zoom <= 20}
+            onClick={() => setZoom(zoom - 20)}
+          >
+            <Minus />
+          </IconButton>
+          <span className="w-11 text-center text-xs tabular-nums">{zoom}%</span>
+          <IconButton
+            label="Zoom in"
+            disabled={zoom >= 200}
+            onClick={() => setZoom(zoom + 20)}
+          >
+            <Plus />
+          </IconButton>
+          <span className="h-4 border-l border-strong-border" />
+          <IconButton
+            label="Reset zoom"
+            disabled={zoom === 100}
+            onClick={() => setZoom(100)}
+          >
+            <Scan />
+          </IconButton>
+        </div>
       </Section>
       <Separator />
       <Section title="Overlays">
@@ -300,15 +339,21 @@ export function Playground() {
     <TooltipProvider delay={300}>
       <main className="mx-auto max-w-6xl px-5 py-6 lg:py-8">
         <header className="mb-5 flex items-center gap-2">
-          <Asterisk className="size-6 text-primary" />
-          <span className="font-semibold">Tetrastar</span>
+          <Brand />
           <span className="text-muted-foreground">/</span>
           <h1 className="font-medium">UI playground</h1>
-          <Badge variant="outline" className="ml-auto">
-            Development
-          </Badge>
+          <Label className="ml-auto">
+            Dark theme
+            <Switch
+              defaultChecked
+              onCheckedChange={(dark) => {
+                document.documentElement.classList.toggle("dark", dark);
+                document.documentElement.classList.toggle("light", !dark);
+              }}
+            />
+          </Label>
         </header>
-        <div className="grid divide-y rounded-lg border bg-card text-card-foreground lg:grid-cols-3 lg:divide-x lg:divide-y-0">
+        <div className="grid divide-y rounded-xl border bg-panel lg:grid-cols-3 lg:divide-x lg:divide-y-0">
           <Foundations />
           <Actions />
           <Fields />

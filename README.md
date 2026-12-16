@@ -28,9 +28,9 @@ The goal is to design and manage blueprints visually, with Codex as the first pl
 
 ## Development status
 
-**Early development.** The application shell and engineering foundations are in place. The blueprint editor, blueprint storage, execution engine and Codex integration are still planned.
+**Early development.** Edit one in-memory blueprint. Click a palette item or drag it onto the canvas, then connect an outgoing port to an incoming port. Select nodes to edit their names and Codex prompts. You can move nodes, pan, zoom, fit the graph and delete nodes or connections.
 
-Today you can run the React frontend and Fastify API together, check their connection and explore the shared UI components in a development playground. No Codex setup is required.
+Drafts are lost on reload. Disconnected nodes are allowed, and connections must form sequential chains without cycles. Storage, execution and Codex integration are still planned. No Codex setup is required.
 
 ## Getting started
 
@@ -82,7 +82,7 @@ Tetrastar is a feature-oriented modular monolith. Two npm workspaces form one lo
 | Static analysis and formatting | TypeScript, ESLint, Dependency Cruiser, Prettier      |
 | Testing and CI                 | Vitest, Playwright, GitHub Actions                    |
 
-React Flow, Zustand and Immer are installed for future editor and state work.
+The editor uses React Flow for the canvas and Zustand Vanilla with Immer for shared feature state.
 
 ## Development and verification
 

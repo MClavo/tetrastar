@@ -1,4 +1,6 @@
 import { useEffect, useState } from "react";
+import { BlueprintEditor } from "@/features/blueprints";
+import { Brand } from "./Brand";
 import { isBackendHealthy } from "./api/health";
 
 export function App() {
@@ -15,11 +17,21 @@ export function App() {
     return () => controller.abort();
   }, []);
   return (
-    <main className="grid min-h-svh place-content-center gap-2 text-center">
-      <h1 className="text-xl font-semibold tracking-tight">Tetrastar</h1>
-      <p role="status" className="text-sm text-muted-foreground">
-        {status}
-      </p>
+    <main className="flex h-svh min-w-[800px] flex-col">
+      <BlueprintEditor
+        brand={<Brand />}
+        health={
+          <span
+            role="status"
+            className="flex items-center gap-2 text-xs text-muted-foreground"
+          >
+            <span
+              className={`size-1.5 rounded-full ${status === "Backend connected" ? "bg-success" : status === "Backend unavailable" ? "bg-destructive" : "bg-warning"}`}
+            />
+            {status}
+          </span>
+        }
+      />
     </main>
   );
 }
