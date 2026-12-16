@@ -1,0 +1,125 @@
+# Tetrastar
+
+A local-first visual development environment for reusable AI workflows.
+
+[![Quality](https://github.com/MClavo/tetrastar/actions/workflows/quality.yml/badge.svg?branch=main)](https://github.com/MClavo/tetrastar/actions/workflows/quality.yml)
+![Status](https://img.shields.io/badge/status-early_development-9a6700?style=flat)
+![TypeScript](https://img.shields.io/badge/TypeScript-3178c6?style=flat&logo=typescript&logoColor=white)
+![React](https://img.shields.io/badge/React-20232a?style=flat&logo=react)
+![Fastify](https://img.shields.io/badge/Fastify-24292f?style=flat&logo=fastify)
+
+## Contents
+
+- [Overview](#overview)
+- [Development status](#development-status)
+- [Getting started](#getting-started)
+- [Architecture](#architecture)
+- [Technology stack](#technology-stack)
+- [Development and verification](#development-and-verification)
+- [Engineering practices](#engineering-practices)
+- [Repository-local agent skills](#repository-local-agent-skills)
+- [Acknowledgements](#acknowledgements)
+
+## Overview
+
+Repeating an AI-assisted development task often means reconstructing the steps and instructions from a previous conversation. Tetrastar aims to make that process explicit in a **blueprint**, a reusable workflow that developers can inspect, revise and run from a local workspace.
+
+The goal is to design and manage blueprints visually, with Codex as the first planned execution target.
+
+## Development status
+
+**Early development.** The application shell and engineering foundations are in place. The blueprint editor, blueprint storage, execution engine and Codex integration are still planned.
+
+Today you can run the React frontend and Fastify API together, check their connection and explore the shared UI components in a development playground. No Codex setup is required.
+
+## Getting started
+
+Install Git, Node.js **24.12.0 or later** and npm. Run the following commands to start both workspaces.
+
+```sh
+git clone https://github.com/MClavo/tetrastar.git
+cd tetrastar
+npm ci
+npm run dev
+```
+
+Open [Tetrastar](http://127.0.0.1:5173/) and look for **Backend connected**. Vite forwards requests under `/api` to Fastify. You can also open the [health endpoint](http://127.0.0.1:3000/api/health) directly or explore the [UI playground](http://127.0.0.1:5173/?ui).
+
+To change the default ports, copy [.env.example](.env.example) to `.env` in the repository root and adjust `FRONTEND_PORT` (Vite) or `PORT` (Fastify).
+
+### Run the built application
+
+Stop the development servers first to free the API port. From the repository root, run
+
+```sh
+npm run build
+npm start
+```
+
+Fastify serves both the built frontend and API at [http://127.0.0.1:3000](http://127.0.0.1:3000/) by default. The build excludes the playground.
+
+## Architecture
+
+Tetrastar is a feature-oriented modular monolith. Two npm workspaces form one local application. The browser communicates with the backend over HTTP, and the backend owns access to local resources.
+
+| Path                               | Responsibility                                                             |
+| ---------------------------------- | -------------------------------------------------------------------------- |
+| [frontend/](frontend/)             | React application, startup health check, shared controls and UI playground |
+| [backend/](backend/)               | Fastify application, health route and static file serving                  |
+| [e2e/](e2e/)                       | Chromium tests against the built application                               |
+| [docs/](docs/)                     | Architecture decisions and UI design guidance                              |
+| [.agents/skills/](.agents/skills/) | Project-specific workflows for coding agents                               |
+
+[ADR 0001](docs/adr/0001-feature-oriented-modular-monolith.md) defines module boundaries and state ownership. For UI work, start with the [design reference](docs/design.md) and [playground examples](frontend/src/app/Playground.tsx).
+
+## Technology stack
+
+| Area                           | Tools                                                 |
+| ------------------------------ | ----------------------------------------------------- |
+| Language and runtime           | TypeScript, Node.js, npm workspaces                   |
+| Frontend                       | React, Vite, Tailwind CSS, Base UI, shadcn/ui, Lucide |
+| Backend                        | Fastify, `@fastify/static`                            |
+| Static analysis and formatting | TypeScript, ESLint, Dependency Cruiser, Prettier      |
+| Testing and CI                 | Vitest, Playwright, GitHub Actions                    |
+
+React Flow, Zustand and Immer are installed for future editor and state work.
+
+## Development and verification
+
+Run commands from the repository root. Before the first headless browser run, install Chromium with `npx playwright install --only-shell chromium`.
+
+| Command                    | Purpose                                                 |
+| -------------------------- | ------------------------------------------------------- |
+| `npm run format:check`     | Check formatting without writing files                  |
+| `npm run lint`             | Run ESLint with zero warnings allowed                   |
+| `npm run typecheck`        | Check both workspaces and root TypeScript files         |
+| `npm run check:deps`       | Check import boundaries and runtime cycles              |
+| `npm run test:unit`        | Run unit tests                                          |
+| `npm run test:integration` | Run integration tests                                   |
+| `npm test`                 | Run both Vitest suites                                  |
+| `npm run test:e2e`         | Build and run Chromium tests                            |
+| `npm run check`            | Run all static checks, both Vitest suites and the build |
+| `npm run verify`           | Run `check`, then test the build in Chromium            |
+
+## Engineering practices
+
+- **Continuous integration.** The [Quality workflow](.github/workflows/quality.yml) runs `npm run verify` on pushes and pull requests. It uploads available Playwright reports and test results when verification fails.
+- **Architectural enforcement.** [Dependency Cruiser](.dependency-cruiser.js) checks resolved imports across workspaces and modules. [ESLint](eslint.config.js) restricts direct store access, public exports and HTTP calls. Reviewers check that each piece of state has one owner.
+- **Runtime verification.** Playwright starts an isolated Fastify server. The [smoke test](e2e/smoke.spec.ts) checks the health response and visible connection status, and fails on browser or network errors. Changes to other behavior need their own direct checks.
+
+## Repository-local agent skills
+
+[AGENTS.md](AGENTS.md) describes how coding agents should work in this repository. Four local skills cover specific tasks.
+
+| Skill                                                        | Responsibility                                                                                      |
+| ------------------------------------------------------------ | --------------------------------------------------------------------------------------------------- |
+| [architect](.agents/skills/architect/SKILL.md)               | Compare designs and define ownership, interfaces and failure handling before substantial changes.   |
+| [correct](.agents/skills/correct/SKILL.md)                   | Investigate recurring mistakes and choose a targeted constraint or regression test to prevent them. |
+| [review-changes](.agents/skills/review-changes/SKILL.md)     | Review diffs for defects, architectural drift and missing behavioral coverage.                      |
+| [verify-tetrastar](.agents/skills/verify-tetrastar/SKILL.md) | Select checks, exercise the application and collect evidence when tests fail.                       |
+
+## Acknowledgements
+
+[Lauren Tan (@poteto)](https://github.com/poteto) and her [pstack project](https://github.com/cursor/plugins/tree/main/pstack) inspired Tetrastar’s approach to agent-assisted engineering. The local skills adapt her ideas about architectural design, preventing recurring mistakes and verifying behavior at runtime to Tetrastar and Codex.
+
+You can also find Lauren on [X (@poteto)](https://x.com/poteto).
