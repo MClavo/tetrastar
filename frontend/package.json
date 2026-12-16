@@ -8,6 +8,7 @@
     "typecheck": "tsc --noEmit"
   },
   "dependencies": {
+    "@tetrastar/blueprints": "*",
     "@base-ui/react": "^1.9.0",
     "@fontsource-variable/geist": "^5.3.1",
     "@xyflow/react": "^13.1.0",

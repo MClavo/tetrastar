@@ -1,16 +1,20 @@
 import { freeze, type Immutable } from "immer";
 import { createStore } from "zustand/vanilla";
 import { immer } from "zustand/middleware/immer";
-import type { Blueprint, NodeType } from "../domain/blueprint";
+import type {
+  BlueprintDefinition,
+  BlueprintDocument,
+} from "@tetrastar/blueprints";
 
 type Layout = {
-  position: { x: number; y: number };
+  position: BlueprintDefinition["positions"][string];
   measured?: { width: number; height: number };
   dragging?: boolean;
 };
 type Editor = {
-  blueprint: Blueprint;
-  issued: Record<NodeType, number>;
+  blueprint: Pick<BlueprintDocument, "name"> &
+    Pick<BlueprintDefinition, "nodes" | "links">;
+  issued: BlueprintDefinition["issued"];
   layout: Record<string, Layout>;
   selectedId: string | null;
   error: string | null;

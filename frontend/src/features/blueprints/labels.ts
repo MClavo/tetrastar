@@ -1,4 +1,4 @@
-import type { BlueprintNode } from "./domain/blueprint";
+import type { BlueprintNode } from "@tetrastar/blueprints";
 
 export function nodeLabels(
   nodes: Readonly<Record<string, Readonly<BlueprintNode>>>,

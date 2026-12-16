@@ -17,11 +17,10 @@ import { Input } from "@/shared/components/ui/input";
 import { Label } from "@/shared/components/ui/label";
 import { TemplateEditor } from "./TemplateEditor";
 import { Variables } from "./Variables";
-import { availableReferences } from "./domain/templates";
+import { availableReferences, validateTarget } from "@tetrastar/blueprints";
 import { IconButton } from "@/shared/components/ui/icon-button";
 import { Button } from "@/shared/components/ui/button";
 import { Separator } from "@/shared/components/ui/separator";
-import { validateTarget } from "./domain/blueprint";
 import { nodeLabels } from "./labels";
 import {
   useSelectedId,

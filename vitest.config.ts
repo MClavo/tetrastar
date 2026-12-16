@@ -1,8 +1,10 @@
 import { configDefaults, defineConfig } from "vitest/config";
 
-const integration = "{frontend,backend}/**/*.integration.test.{ts,tsx}";
+const integration =
+  "{frontend,backend,packages/blueprints}/**/*.integration.test.{ts,tsx}";
 
 export default defineConfig({
+  resolve: { conditions: ["development", "node"] },
   test: {
     allowOnly: false,
     isolate: true,
@@ -11,7 +13,9 @@ export default defineConfig({
         extends: true,
         test: {
           name: "unit",
-          include: ["{frontend,backend}/**/*.test.{ts,tsx}"],
+          include: [
+            "{frontend,backend,packages/blueprints}/**/*.test.{ts,tsx}",
+          ],
           exclude: [...configDefaults.exclude, integration],
         },
       },

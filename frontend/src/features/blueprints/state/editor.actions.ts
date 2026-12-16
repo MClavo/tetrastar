@@ -1,11 +1,50 @@
 import {
+  parseDefinition,
+  parseDocument,
+  type BlueprintDocument,
+  variableError,
   connectionError,
   createNode,
   type NodeType,
   type Variable,
-} from "../domain/blueprint";
-import { variableError } from "../domain/templates";
+} from "@tetrastar/blueprints";
+
 import { editor } from "./editor.store";
+
+export function extractDraft(): Pick<BlueprintDocument, "name" | "definition"> {
+  const {
+    blueprint: { name, nodes, links },
+    issued,
+    layout,
+  } = editor.getState();
+  const positions = Object.fromEntries(
+    Object.entries(layout).map(([id, item]) => [id, item.position]),
+  );
+  return {
+    name,
+    definition: parseDefinition({ nodes, links, positions, issued }),
+  };
+}
+
+export function restoreDocument(value: unknown) {
+  const {
+    name,
+    definition: { nodes, links, positions, issued },
+  } = parseDocument(value);
+  const layout = Object.fromEntries(
+    Object.entries(positions).map(([id, position]) => [id, { position }]),
+  );
+  editor.setState(
+    () => ({
+      blueprint: { name, nodes, links },
+      issued,
+      layout,
+      selectedId: null,
+      error: null,
+    }),
+    true,
+  );
+}
 
 export function renameBlueprint(name: string) {
   editor.setState(({ blueprint }) => {

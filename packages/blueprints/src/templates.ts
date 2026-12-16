@@ -1,6 +1,5 @@
-import type { Graph, Variable } from "./blueprint";
-
-const identifier = /^[A-Za-z_][A-Za-z0-9_]*$/;
+import { predecessors, type Graph } from "./blueprint.ts";
+import { identifier, type Variable } from "./model.ts";
 
 export function variableError(
   variables: readonly Variable[],
@@ -19,12 +18,9 @@ export type ReferenceGroup = { id: string; references: string[] };
 export function availableReferences({ nodes, links }: Graph, id: string) {
   const previous = new Map(links.map((link) => [link.target, link.source]));
   const groups: ReferenceGroup[] = [];
-  // Valid drafts are acyclic and have at most one incoming link per node.
-  for (
-    let parent = previous.get(id);
-    parent !== undefined;
-    parent = previous.get(parent)
-  ) {
+  const { ancestors } = predecessors(previous, id);
+  for (const parent of ancestors) {
+    if (!Object.hasOwn(nodes, parent)) break;
     const node = nodes[parent];
     if (!node) break;
     const names =

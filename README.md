@@ -42,7 +42,7 @@ Double braces delimit exactly two identifiers separated by a period, without spa
 
 ## Getting started
 
-Install Git, Node.js **24.12.0 or later** and npm. Run the following commands to start both workspaces.
+Install Git, Node.js **24.12.0 or later** and npm. Run the following commands to start both application servers.
 
 ```sh
 git clone https://github.com/MClavo/tetrastar.git
@@ -68,17 +68,18 @@ Fastify serves both the built frontend and API at [http://127.0.0.1:3000](http:/
 
 ## Architecture
 
-Tetrastar is a feature-oriented modular monolith. Two npm workspaces form one local application. The browser communicates with the backend over HTTP, and the backend owns access to local resources.
+Tetrastar is a feature-oriented modular monolith. The frontend and backend depend on the public API of `@tetrastar/blueprints`. The browser communicates with the backend over HTTP, and the backend owns access to local resources.
 
-| Path                               | Responsibility                                                             |
-| ---------------------------------- | -------------------------------------------------------------------------- |
-| [frontend/](frontend/)             | React application, startup health check, shared controls and UI playground |
-| [backend/](backend/)               | Fastify application, health route and static file serving                  |
-| [e2e/](e2e/)                       | Chromium tests against the built application                               |
-| [docs/](docs/)                     | Architecture decisions and UI design guidance                              |
-| [.agents/skills/](.agents/skills/) | Project-specific workflows for coding agents                               |
+| Path                                         | Responsibility                                                              |
+| -------------------------------------------- | --------------------------------------------------------------------------- |
+| [frontend/](frontend/)                       | React application, startup health check, shared controls and UI playground  |
+| [packages/blueprints/](packages/blueprints/) | Blueprint types, graph and template operations, and Zod document validation |
+| [backend/](backend/)                         | Fastify application, health route and static file serving                   |
+| [e2e/](e2e/)                                 | Chromium tests against the built application                                |
+| [docs/](docs/)                               | Architecture decisions and UI design guidance                               |
+| [.agents/skills/](.agents/skills/)           | Project-specific workflows for coding agents                                |
 
-[ADR 0001](docs/adr/0001-feature-oriented-modular-monolith.md) defines module boundaries and state ownership. For UI work, start with the [design reference](docs/design.md) and [playground examples](frontend/src/app/Playground.tsx).
+[ADR 0001](docs/adr/0001-feature-oriented-modular-monolith.md) defines module boundaries and state ownership. [ADR 0002](docs/adr/0002-blueprint-documents.md) describes the versioned blueprint format and editor boundary. For UI work, start with the [design reference](docs/design.md) and [playground examples](frontend/src/app/Playground.tsx).
 
 ## Technology stack
 
@@ -100,7 +101,7 @@ Run commands from the repository root. Before the first headless browser run, in
 | -------------------------- | ------------------------------------------------------- |
 | `npm run format:check`     | Check formatting without writing files                  |
 | `npm run lint`             | Run ESLint with zero warnings allowed                   |
-| `npm run typecheck`        | Check both workspaces and root TypeScript files         |
+| `npm run typecheck`        | Check all workspaces and root TypeScript files          |
 | `npm run check:deps`       | Check import boundaries and runtime cycles              |
 | `npm run test:unit`        | Run unit tests                                          |
 | `npm run test:integration` | Run integration tests                                   |

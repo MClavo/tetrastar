@@ -1,4 +1,6 @@
 export {
+  extractDraft,
+  restoreDocument,
   renameBlueprint,
   addNode,
   renameNode,

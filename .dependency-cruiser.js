@@ -2,6 +2,8 @@ const owner = "^((?:frontend/src/features|backend/src/modules)/[^/]+)/";
 const privateFile = owner + "(?!index\\.ts$)";
 const state = "^frontend/src/features/[^/]+/state/";
 const domain = "^(frontend|backend)/src/(domain/|.*/domain/)";
+const blueprints = "^packages/blueprints/src/";
+const publicBlueprints = blueprints + "index\\.ts$";
 const stateLibraries = "(^|/)node_modules/(zustand|immer)/";
 
 export default {
@@ -40,7 +42,7 @@ export default {
       severity: "error",
       comment: "Move product-specific work out of shared code.",
       from: { path: "^(frontend|backend)/src/shared/" },
-      to: { path: owner },
+      to: { path: owner + "|" + blueprints },
     },
     {
       name: "app-is-the-composition-root",
@@ -69,7 +71,19 @@ export default {
       comment:
         "Keep domain logic independent of frameworks, transport and infrastructure. Move integration code to the edge.",
       from: { path: domain },
-      to: { pathNot: domain },
+      to: { pathNot: domain + "|" + publicBlueprints },
+    },
+    {
+      name: "blueprints-domain-only",
+      severity: "error",
+      from: { path: blueprints },
+      to: { pathNot: blueprints + "|(^|/)node_modules/zod/" },
+    },
+    {
+      name: "consume-blueprints-through-index",
+      severity: "error",
+      from: { path: "^(frontend|backend)/src/" },
+      to: { path: "^packages/blueprints/", pathNot: publicBlueprints },
     },
     {
       name: "application-cannot-import-implementations",
@@ -120,6 +134,10 @@ export default {
     },
   ],
   options: {
+    enhancedResolveOptions: {
+      exportsFields: ["exports"],
+      conditionNames: ["types", "development", "import", "default"],
+    },
     tsConfig: { fileName: "frontend/tsconfig.json" },
     tsPreCompilationDeps: "specify",
     doNotFollow: { path: "(^|/)node_modules/" },

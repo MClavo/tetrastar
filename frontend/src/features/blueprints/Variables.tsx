@@ -6,8 +6,7 @@ import { Checkbox } from "@/shared/components/ui/checkbox";
 import { Input } from "@/shared/components/ui/input";
 import { Label } from "@/shared/components/ui/label";
 import { Textarea } from "@/shared/components/ui/textarea";
-import type { Variable } from "./domain/blueprint";
-import { variableError } from "./domain/templates";
+import { type Variable, variableError } from "@tetrastar/blueprints";
 import { saveVariable, removeVariable } from "./state";
 
 type Props = { id: string; variables: readonly Variable[] };

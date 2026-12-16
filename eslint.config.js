@@ -147,6 +147,7 @@ export default defineConfig(
       "frontend/src/features/*/index.ts",
       featureState + "/index.ts",
       "backend/src/modules/*/index.ts",
+      "packages/blueprints/src/index.ts",
     ],
     rules: {
       "no-restricted-syntax": [
@@ -163,6 +164,7 @@ export default defineConfig(
     files: [
       frontend,
       "backend/src/**/domain/**/*.{ts,tsx}",
+      "packages/blueprints/src/**/*.ts",
       "backend/src/modules/*/application/**/*.ts",
     ],
     ignores: [

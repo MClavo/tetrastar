@@ -26,7 +26,7 @@ import {
 import { Inspector } from "./Inspector";
 import { NodeIdentity, headerHeight, nodeWidth } from "./Nodes";
 import { Canvas } from "./Canvas";
-import type { NodeType } from "./domain/blueprint";
+import type { NodeType } from "@tetrastar/blueprints";
 
 function BlueprintName() {
   const name = useBlueprintName();

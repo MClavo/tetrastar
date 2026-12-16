@@ -5,7 +5,7 @@ import {
   Terminal,
   TextAlignStart,
 } from "lucide-react";
-import type { NodeType } from "./domain/blueprint";
+import type { NodeType } from "@tetrastar/blueprints";
 import type { FlowNode } from "./flow";
 
 const identities = {

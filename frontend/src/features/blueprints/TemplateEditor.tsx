@@ -11,7 +11,7 @@ import {
 } from "@/shared/components/ui/dropdown-menu";
 import { Label } from "@/shared/components/ui/label";
 import { Textarea } from "@/shared/components/ui/textarea";
-import { validateTemplate, type ReferenceGroup } from "./domain/templates";
+import { validateTemplate, type ReferenceGroup } from "@tetrastar/blueprints";
 
 export function TemplateEditor({
   label,

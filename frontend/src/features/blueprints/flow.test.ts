@@ -2,7 +2,7 @@ import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { expect, it } from "vitest";
 import { useLayout, useLinks, useNodes } from "./state";
-import { createNode } from "./domain/blueprint";
+import { createNode } from "@tetrastar/blueprints";
 import { projectEdge } from "./flow";
 import { nodeLabels } from "./labels";
 

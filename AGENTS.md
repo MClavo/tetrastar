@@ -6,7 +6,8 @@ Tetrastar is a local application for editing blueprints and running them with Co
 
 - `frontend/` owns the React UI and editor interactions. For UI work, consult [the design reference](docs/design.md) and reuse [shared components](frontend/src/shared/components/ui/) and [playground examples](frontend/src/app/Playground.tsx).
 - `backend/` owns the Fastify API, local resources, persistence and Codex integration.
-- `e2e/` exercises the built application. Root scripts coordinate both npm workspaces.
+- `packages/blueprints/` owns blueprint data, domain rules and document validation.
+- `e2e/` exercises the built application. Root scripts coordinate all npm workspaces.
 
 Read the relevant [architecture decisions](docs/adr/), starting with [ADR 0001](docs/adr/0001-feature-oriented-modular-monolith.md) for module and state ownership. Get explicit approval before changing an accepted decision.
 
@@ -22,7 +23,7 @@ Prefer types, APIs, automated restrictions and regression tests over additional 
 
 Run commands from the root with Node 24.12+ and dependencies installed via `npm ci`.
 
-- `npm run dev` starts both workspaces. Use `npm run build` then `npm start` to serve the built application.
+- `npm run dev` starts both application servers. Use `npm run build` then `npm start` to serve the built application.
 - Use `npm run test:unit` or `npm run test:integration` for focused feedback.
 - `npm run check` runs static checks, both test suites and the build. `npm run verify` adds Chromium end-to-end tests.
 

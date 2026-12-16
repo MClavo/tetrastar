@@ -1,5 +1,5 @@
 import { useStore } from "zustand";
-import type { BlueprintNode } from "../domain/blueprint";
+import type { BlueprintNode } from "@tetrastar/blueprints";
 import { editor, type EditorView } from "./editor.store";
 
 export const useBlueprintName = () => useStore(editor, (s) => s.blueprint.name);

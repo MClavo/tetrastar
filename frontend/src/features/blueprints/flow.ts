@@ -7,7 +7,7 @@ import {
   type OnEdgesChange,
 } from "@xyflow/react";
 import { nodeLabels } from "./labels";
-import type { BlueprintNode, Link } from "./domain/blueprint";
+import type { BlueprintNode, Link } from "@tetrastar/blueprints";
 import {
   deleteElement,
   selectElement,
