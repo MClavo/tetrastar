@@ -18,14 +18,15 @@ jobs:
           node-version: 24
           cache: npm
       - run: npm ci
-      - run: npm run check
       - run: npx playwright install --with-deps --only-shell chromium
-      - run: npm run test:e2e
-        id: e2e
+      - run: npm run verify
+        id: verify
       - uses: actions/upload-artifact@v7
-        if: failure() && steps.e2e.outcome == 'failure'
+        if: failure() && steps.verify.outcome == 'failure'
         with:
           name: playwright-failures
-          path: test-results/
+          path: |
+            test-results/
+            playwright-report/
           retention-days: 7
           if-no-files-found: warn
