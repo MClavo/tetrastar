@@ -1,6 +1,7 @@
+import { useMemo } from "react";
 import { useStore } from "zustand";
 import type { BlueprintNode } from "@tetrastar/blueprints";
-import { editor, type EditorView } from "./editor.store";
+import { editor, snapshot, type EditorView } from "./editor.store";
 
 export const useBlueprintName = () => useStore(editor, (s) => s.blueprint.name);
 export const useNodes = (): EditorView["blueprint"]["nodes"] =>
@@ -15,3 +16,17 @@ export const useSelectedNode = (): Readonly<BlueprintNode> | undefined =>
     s.selectedId ? s.blueprint.nodes[s.selectedId] : undefined,
   );
 export const useConnectionError = () => useStore(editor, (s) => s.error);
+
+export const useGeneration = () => useStore(editor, (s) => s.generation);
+export const useSavedId = () => useStore(editor, (s) => s.saved?.id);
+export const usePending = () => useStore(editor, (s) => s.pending);
+export function useDirty() {
+  const blueprint = useStore(editor, (s) => s.blueprint);
+  const layout = useStore(editor, (s) => s.layout);
+  const issued = useStore(editor, (s) => s.issued);
+  const baseline = useStore(editor, (s) => s.baseline);
+  return useMemo(
+    () => snapshot({ blueprint, layout, issued }) !== baseline,
+    [blueprint, layout, issued, baseline],
+  );
+}

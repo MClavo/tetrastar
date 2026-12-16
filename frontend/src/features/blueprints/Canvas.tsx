@@ -1,3 +1,4 @@
+import { useState } from "react";
 import {
   Background,
   Panel,
@@ -117,9 +118,12 @@ export function Canvas({
   const graph = useFlowGraph();
   const error = useConnectionError();
   const empty = !graph.nodes.length;
+  const [fitOnOpen] = useState(!empty);
   return (
     <ReactFlow
       {...graph}
+      fitView={fitOnOpen}
+      fitViewOptions={{ maxZoom: 1.25, padding: 0.15 }}
       nodeTypes={nodeTypes}
       onNodesChange={onNodesChange}
       onEdgesChange={onEdgesChange}

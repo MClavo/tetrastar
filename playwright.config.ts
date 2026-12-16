@@ -21,9 +21,10 @@ export default defineConfig({
     screenshot: "only-on-failure",
   },
   webServer: {
-    command: "node backend/dist/app/server.js --serve-ui",
+    command: "node e2e/server.mjs --serve-ui",
     url: baseURL + "/api/health",
     reuseExistingServer: false,
-    env: { PORT: String(port), NODE_ENV: "test" },
+    gracefulShutdown: { signal: "SIGTERM", timeout: 5000 },
+    env: { PORT: String(port), NODE_ENV: "production" },
   },
 });

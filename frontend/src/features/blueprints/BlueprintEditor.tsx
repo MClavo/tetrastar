@@ -1,7 +1,6 @@
 import { useRef, useState, type ReactNode } from "react";
 import { ReactFlowProvider, useReactFlow } from "@xyflow/react";
 import {
-  CloudOff,
   GripVertical,
   PanelLeft,
   PanelRight,
@@ -11,18 +10,15 @@ import {
 import { Input } from "@/shared/components/ui/input";
 import { IconButton } from "@/shared/components/ui/icon-button";
 import { Button } from "@/shared/components/ui/button";
-import {
-  Tooltip,
-  TooltipContent,
-  TooltipProvider,
-  TooltipTrigger,
-} from "@/shared/components/ui/tooltip";
+import { TooltipProvider } from "@/shared/components/ui/tooltip";
 import {
   useBlueprintName,
+  useGeneration,
   renameBlueprint,
   addNode,
   deleteElement,
 } from "./state";
+import { DocumentControls } from "./DocumentControls";
 import { Inspector } from "./Inspector";
 import { NodeIdentity, headerHeight, nodeWidth } from "./Nodes";
 import { Canvas } from "./Canvas";
@@ -189,6 +185,7 @@ export function BlueprintEditor({
   brand: ReactNode;
   health: ReactNode;
 }) {
+  const generation = useGeneration();
   const [showLibrary, setShowLibrary] = useState(true);
   const [showInspector, setShowInspector] = useState(true);
   return (
@@ -201,18 +198,7 @@ export function BlueprintEditor({
         />
         <BlueprintName />
         <div className="ml-auto flex shrink-0 items-center gap-1 text-muted-foreground">
-          <Tooltip>
-            <TooltipTrigger
-              render={<span tabIndex={0} />}
-              aria-describedby="draft-info"
-              className="flex cursor-help items-center gap-1.5 rounded-md px-2 py-1 text-xs focus-visible:outline-2"
-            >
-              <CloudOff className="size-3.5" /> In-memory draft
-            </TooltipTrigger>
-            <TooltipContent id="draft-info">
-              Reloading or closing this tab clears your draft.
-            </TooltipContent>
-          </Tooltip>
+          <DocumentControls />
           <span className="mx-2 h-4 border-l" />
           <IconButton
             size="icon"
@@ -234,7 +220,7 @@ export function BlueprintEditor({
           </IconButton>
         </div>
       </header>
-      <ReactFlowProvider>
+      <ReactFlowProvider key={generation}>
         <Workspace
           health={health}
           showLibrary={showLibrary}

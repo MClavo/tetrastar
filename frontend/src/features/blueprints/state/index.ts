@@ -23,3 +23,15 @@ export {
   useSelectedNode,
   useConnectionError,
 } from "./editor.hooks";
+export {
+  saveDocument,
+  switchDocument,
+  deleteDocument,
+  hasChanges,
+} from "./documents.actions";
+export {
+  useGeneration,
+  useSavedId,
+  usePending,
+  useDirty,
+} from "./editor.hooks";

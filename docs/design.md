@@ -27,6 +27,14 @@ Use Geist Variable. Default to 13px/20px (`text-sm`), 12px for metadata and 14px
 - Keep the dot grid quieter than edges. Use a stronger outline for selection, an offset outline for keyboard focus, and a dashed preview and highlighted ports while connecting. Keep the inspector's keyboard connection menu available alongside dragging.
 - Import React Flow CSS once in its own `xyflow` layer before components and utilities. Map public `--xy-*` variables to theme tokens. Keep graph styling and geometry out of the domain.
 
+## Blueprint documents
+
+Keep New blueprint, Blueprints and Save beside the header status. A new draft lives in memory until its first save. Use the editable title for renaming. Show pending operations and distinguish saved documents from unsaved edits. Ctrl+S or ⌘S saves from the editor, including text fields. Let users keep editing during a normal save.
+
+Open the saved library in a compact dialog. Show names, local update times, revisions and the current document. Opening fits the restored graph and clears selection. Confirm deletion by name and warn about any local edits to the active document. Deleting the active blueprint starts a blank draft. Deleting another keeps the editor intact.
+
+Before replacing a modified draft, offer Save, Discard and Cancel. Keep the draft until its replacement loads successfully. Warn on browser exit with pending edits. Explain conflicts and failures in a dismissible dialog and leave the draft available for review.
+
 ## Extending and checking
 
 Reuse [Base Nova controls](../frontend/src/shared/components/ui/) and keep variants with their component. Use `IconButton` inside a `TooltipProvider` for labeled icon actions. Associate fields with labels, preserve visible focus and disabled states, and return focus to a useful target when controls disappear. Aim for 4.5:1 text contrast and 3:1 for focus indicators.

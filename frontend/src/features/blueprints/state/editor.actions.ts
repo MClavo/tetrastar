@@ -9,39 +9,29 @@ import {
   type Variable,
 } from "@tetrastar/blueprints";
 
-import { editor } from "./editor.store";
+import { editor, initialEditor, projectDraft } from "./editor.store";
 
 export function extractDraft(): Pick<BlueprintDocument, "name" | "definition"> {
-  const {
-    blueprint: { name, nodes, links },
-    issued,
-    layout,
-  } = editor.getState();
-  const positions = Object.fromEntries(
-    Object.entries(layout).map(([id, item]) => [id, item.position]),
-  );
-  return {
-    name,
-    definition: parseDefinition({ nodes, links, positions, issued }),
-  };
+  const { name, definition } = projectDraft(editor.getState());
+  return { name, definition: parseDefinition(definition) };
 }
 
 export function restoreDocument(value: unknown) {
   const {
+    id,
+    revision,
     name,
     definition: { nodes, links, positions, issued },
   } = parseDocument(value);
   const layout = Object.fromEntries(
-    Object.entries(positions).map(([id, position]) => [id, { position }]),
+    Object.entries(positions).map(([key, position]) => [key, { position }]),
   );
   editor.setState(
-    () => ({
-      blueprint: { name, nodes, links },
-      issued,
-      layout,
-      selectedId: null,
-      error: null,
-    }),
+    initialEditor(
+      editor.getState().generation + 1,
+      { blueprint: { name, nodes, links }, issued, layout },
+      { id, revision },
+    ),
     true,
   );
 }
@@ -59,7 +49,7 @@ export function addNode(type: NodeType, position: { x: number; y: number }) {
       node.type === "Input"
         ? { ...node, variables: [...node.variables] }
         : node;
-    state.layout[id] = { position: { ...position } };
+    state.layout[id] = { position: { x: position.x, y: position.y } };
     state.selectedId = id;
     state.error = null;
   });
@@ -96,10 +86,18 @@ export function saveVariable(
       variableError(node.variables, variable.name, original)
     )
       return;
-    if (original === undefined) node.variables.push({ ...variable });
+    // Keep the same field order as restored variables for snapshot comparison.
+    const { name, description, required, defaultValue } = variable;
+    const value = {
+      name,
+      description,
+      required,
+      ...(defaultValue === undefined ? {} : { defaultValue }),
+    };
+    if (original === undefined) node.variables.push(value);
     else {
       const index = node.variables.findIndex((v) => v.name === original);
-      if (index >= 0) node.variables[index] = { ...variable };
+      if (index >= 0) node.variables[index] = value;
     }
   });
 }
@@ -161,7 +159,8 @@ export function updateLayout(
   editor.setState(({ layout }) => {
     const item = layout[id];
     if (!item) return;
-    if (change.position) item.position = { ...change.position };
+    if (change.position)
+      item.position = { x: change.position.x, y: change.position.y };
     if (change.dragging !== undefined) item.dragging = change.dragging;
     if (change.dimensions) item.measured = { ...change.dimensions };
   });

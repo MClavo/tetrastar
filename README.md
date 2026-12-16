@@ -29,15 +29,19 @@ The goal is to design and manage blueprints visually, with Codex as the first pl
 
 ## Development status
 
-**Early development.** Edit one in-memory blueprint. Click a palette item or drag it onto the canvas, then connect an outgoing port to an incoming port. Select a node to edit its name and configuration. You can move nodes, pan, zoom, fit the graph and delete nodes or connections.
+**Early development.** Edit one blueprint at a time and save it locally. Click a palette item or drag it onto the canvas, then connect an outgoing port to an incoming port. Select a node to edit its name and configuration. You can move nodes, pan, zoom, fit the graph and delete nodes or connections.
 
-Drafts are lost on reload. Disconnected nodes are allowed, and connections must form sequential chains without cycles. A separate local API can store blueprints. Editor integration, execution and Codex integration are still planned. No Codex setup is required.
+Edit the name in the header and choose **Save** (Ctrl+S or ⌘S). **Blueprints** lists local documents by last update. Open a row to restore its graph or use its trash button to delete it after confirmation. **New blueprint** starts a blank draft. When switching with unsaved edits, choose **Save**, **Discard** or **Cancel**. Reload starts a blank editor. Reopen saved work from **Blueprints**.
+
+Saving is explicit. There is no autosave or draft recovery. Commit variable forms with **Save variable** before saving the blueprint. If another window saves first, your changes stay in the editor. Copy any edits you need before reopening the latest version and discarding local changes. There is no automatic merge or forced overwrite. If the connection drops during the first save, check the library before retrying because the server may already have created the document.
+
+Disconnected nodes are allowed, and connections must form sequential chains without cycles. Execution and Codex integration are still planned. No Codex setup is required.
 
 ### Variables and references
 
 Select an Input and choose **Add variable** to declare a string with a description, required flag and optional default. Choose **Save variable** to commit it. An enabled blank default means the empty string. Names are case-sensitive, unique per Input and must match `[A-Za-z_][A-Za-z0-9_]*`.
 
-In a Codex prompt or Output template, **Insert reference** lists variables and future Codex results from all earlier nodes in the connected chain. Insert at the caret or replace selected text. You can also type `{{input_1.task}}` or `{{codex_1.output}}` directly. Each node’s key appears below its type in the inspector. It survives display name changes and is never reassigned during the draft.
+In a Codex prompt or Output template, **Insert reference** lists variables and future Codex results from all earlier nodes in the connected chain. Insert at the caret or replace selected text. You can also type `{{input_1.task}}` or `{{codex_1.output}}` directly. Each node’s key appears below its type in the inspector. It survives display name changes and is never reassigned even after deletion and reopening.
 
 Double braces delimit exactly two identifiers separated by a period, without spaces. The inspector flags malformed or unavailable references and preserves the text through edits and disconnections. You can keep editing while warnings are present. The domain resolver substitutes each occurrence once, treats supplied strings literally (including empty strings) and leaves malformed or missing tokens intact. The editor does not collect values or run templates.
 
@@ -104,6 +108,12 @@ Tetrastar is a feature-oriented modular monolith. The frontend and backend depen
 
 [ADR 0001](docs/adr/0001-feature-oriented-modular-monolith.md) defines module boundaries and state ownership. [ADR 0002](docs/adr/0002-blueprint-documents.md) describes the versioned blueprint format and editor boundary. [ADR 0003](docs/adr/0003-local-storage.md) describes SQLite and concurrency. For UI work, start with the [design reference](docs/design.md) and [playground examples](frontend/src/app/Playground.tsx).
 
+### Editor state and saving
+
+The blueprints feature owns one editable graph. Its store keeps the server ID and revision alongside a serialized baseline of the name, nodes, links, positions and issued counters. A new draft compares against the initial blank blueprint. Selection, measurements, drag flags, errors and viewport changes do not affect that comparison. Returning to the saved contents clears the change indicator.
+
+Each save captures a detached draft. Success advances the baseline to the submitted contents and records the returned ID and revision. Edits made during the request remain visible and unsaved. The editor serializes document operations and checks the draft generation before accepting a response. Switching after a save requires a clean draft. Opening validates the response before replacing the graph and resetting transient state. Active deletion checks the open revision against the listing as well as the server.
+
 ## Technology stack
 
 | Area                           | Tools                                                 |
@@ -114,7 +124,7 @@ Tetrastar is a feature-oriented modular monolith. The frontend and backend depen
 | Static analysis and formatting | TypeScript, ESLint, Dependency Cruiser, Prettier      |
 | Testing and CI                 | Vitest, Playwright, GitHub Actions                    |
 
-The editor uses React Flow for the canvas and Zustand Vanilla with Immer for shared feature state.
+The editor uses React Flow for the canvas, Zustand Vanilla with Immer for shared feature state and Fetch for the local JSON API. The browser and server use Zod through the shared blueprint package.
 
 ## Development and verification
 
@@ -137,7 +147,7 @@ Run commands from the repository root. Before the first headless browser run, in
 
 - **Continuous integration.** The [Quality workflow](.github/workflows/quality.yml) runs `npm run verify` on pushes and pull requests. It uploads available Playwright reports and test results when verification fails.
 - **Architectural enforcement.** [Dependency Cruiser](.dependency-cruiser.js) checks resolved imports across workspaces and modules. [ESLint](eslint.config.js) restricts direct store access, public exports and HTTP calls. Reviewers check that each piece of state has one owner.
-- **Runtime verification.** Fastify injection defaults to in-memory SQLite. Persistence tests create and remove unique temporary directories. Playwright starts an isolated Fastify server with `NODE_ENV=test`, which forces in-memory storage even if `TETRASTAR_DATA_DIR` is set. The [smoke test](e2e/smoke.spec.ts) checks the health response and visible connection status, and fails on browser or network errors. Changes to other behavior need their own direct checks.
+- **Runtime verification.** Fastify injection defaults to in-memory SQLite. Persistence tests create and remove unique temporary directories. Playwright starts the production build with a fresh temporary SQLite directory per server run. The [test launcher](e2e/server.mjs) overrides `TETRASTAR_DATA_DIR` before server startup and removes that directory on exit. Use distinct document names across parallel scenarios. Run `npm run test:e2e -- e2e/documents.spec.ts` for the document workflows and inspect the screenshots under `test-results/`. The [smoke test](e2e/smoke.spec.ts) checks the health response and visible connection status, and fails on browser or network errors. Changes to other behavior need their own direct checks.
 
 ## Repository-local agent skills
 
