@@ -24,6 +24,6 @@ Keep one owner each for the blueprint definition, visual interaction state and e
 
 ## Delivery and trade-offs
 
-Components call feature API functions. The startup health check belongs to `app/api/`. Extract shared transport only when needed. The backend owns filesystem access, processes, Codex integration and persistent data. Persistence and execution design remain deferred.
+Components call feature API functions. The startup health check belongs to `app/api/`. Extract shared transport only when needed. The backend owns filesystem access, processes, Codex integration and persistent data. [ADR 0003](0003-local-storage.md) covers persistence. Execution design remains deferred.
 
 Dependency Cruiser checks resolved imports and runtime cycles. ESLint checks direct state access, public export syntax and common HTTP globals. These checks rely on file placement and recognizable syntax. Review still determines whether APIs leak mutable values indirectly, selectors are narrow, logic belongs in a component, and each kind of state has a single owner.

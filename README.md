@@ -13,6 +13,7 @@ A local-first visual development environment for reusable AI workflows.
 - [Overview](#overview)
 - [Development status](#development-status)
 - [Getting started](#getting-started)
+- [Local blueprint API](#local-blueprint-api)
 - [Architecture](#architecture)
 - [Technology stack](#technology-stack)
 - [Development and verification](#development-and-verification)
@@ -30,7 +31,7 @@ The goal is to design and manage blueprints visually, with Codex as the first pl
 
 **Early development.** Edit one in-memory blueprint. Click a palette item or drag it onto the canvas, then connect an outgoing port to an incoming port. Select a node to edit its name and configuration. You can move nodes, pan, zoom, fit the graph and delete nodes or connections.
 
-Drafts are lost on reload. Disconnected nodes are allowed, and connections must form sequential chains without cycles. Storage, execution and Codex integration are still planned. No Codex setup is required.
+Drafts are lost on reload. Disconnected nodes are allowed, and connections must form sequential chains without cycles. A separate local API can store blueprints. Editor integration, execution and Codex integration are still planned. No Codex setup is required.
 
 ### Variables and references
 
@@ -66,20 +67,42 @@ npm start
 
 Fastify serves both the built frontend and API at [http://127.0.0.1:3000](http://127.0.0.1:3000/) by default. The build excludes the playground.
 
+## Local blueprint API
+
+Development and production store data in `~/.tetrastar/blueprints.sqlite`. Set `TETRASTAR_DATA_DIR` in the environment or root `.env` to choose another directory. Relative paths resolve from the repository root. The server creates missing directories and fails startup on database errors. There is no automatic recovery or backup.
+
+Use `application/json` for writes. A draft contains exactly `schemaVersion` (1), `name` (text without NUL) and a [definition](docs/adr/0002-blueprint-documents.md). An empty draft is valid.
+
+```sh
+curl -H 'Content-Type: application/json' http://127.0.0.1:3000/api/blueprints \
+  -d '{"schemaVersion":1,"name":"New draft","definition":{"nodes":{},"links":[],"positions":{},"issued":{"Input":0,"Codex":0,"Output":0}}}'
+```
+
+| Method and path            | Request body                                        | Success                                                     |
+| -------------------------- | --------------------------------------------------- | ----------------------------------------------------------- |
+| GET /api/blueprints        | None                                                | 200 metadata array, newest update first                     |
+| POST /api/blueprints       | Draft                                               | 201 document with a new UUID, UTC timestamps and revision 1 |
+| GET /api/blueprints/:id    | None                                                | 200 complete document                                       |
+| PUT /api/blueprints/:id    | Draft plus `expectedRevision`                       | 200 replacement document with revision incremented          |
+| DELETE /api/blueprints/:id | `{"expectedRevision":1}` using the current revision | 204 empty response                                          |
+
+Metadata contains all document fields except `definition`. Supply the last read revision on each change. A 409 means reload and reconcile before retrying. Other errors include 400 for invalid drafts, 403 for foreign origins, 404 for missing documents, 413 for bodies over Fastify's default 1 MiB, 415 for non-JSON writes, 422 for unsupported document versions and 500 for storage failures. Errors include `statusCode`, `error` and `message`. The API is local and unauthenticated.
+
 ## Architecture
 
 Tetrastar is a feature-oriented modular monolith. The frontend and backend depend on the public API of `@tetrastar/blueprints`. The browser communicates with the backend over HTTP, and the backend owns access to local resources.
 
-| Path                                         | Responsibility                                                              |
-| -------------------------------------------- | --------------------------------------------------------------------------- |
-| [frontend/](frontend/)                       | React application, startup health check, shared controls and UI playground  |
-| [packages/blueprints/](packages/blueprints/) | Blueprint types, graph and template operations, and Zod document validation |
-| [backend/](backend/)                         | Fastify application, health route and static file serving                   |
-| [e2e/](e2e/)                                 | Chromium tests against the built application                                |
-| [docs/](docs/)                               | Architecture decisions and UI design guidance                               |
-| [.agents/skills/](.agents/skills/)           | Project-specific workflows for coding agents                                |
+| Path                                                               | Responsibility                                                              |
+| ------------------------------------------------------------------ | --------------------------------------------------------------------------- |
+| [frontend/](frontend/)                                             | React application, startup health check, shared controls and UI playground  |
+| [packages/blueprints/](packages/blueprints/)                       | Blueprint types, graph and template operations, and Zod document validation |
+| [backend/](backend/)                                               | Fastify composition, health route and static file serving                   |
+| [backend/src/modules/blueprints/](backend/src/modules/blueprints/) | Blueprint routes, application service and SQLite repository                 |
+| [e2e/](e2e/)                                                       | Chromium tests against the built application                                |
+| [docs/](docs/)                                                     | Architecture decisions and UI design guidance                               |
+| [.agents/skills/](.agents/skills/)                                 | Project-specific workflows for coding agents                                |
 
-[ADR 0001](docs/adr/0001-feature-oriented-modular-monolith.md) defines module boundaries and state ownership. [ADR 0002](docs/adr/0002-blueprint-documents.md) describes the versioned blueprint format and editor boundary. For UI work, start with the [design reference](docs/design.md) and [playground examples](frontend/src/app/Playground.tsx).
+[ADR 0001](docs/adr/0001-feature-oriented-modular-monolith.md) defines module boundaries and state ownership. [ADR 0002](docs/adr/0002-blueprint-documents.md) describes the versioned blueprint format and editor boundary. [ADR 0003](docs/adr/0003-local-storage.md) describes SQLite and concurrency. For UI work, start with the [design reference](docs/design.md) and [playground examples](frontend/src/app/Playground.tsx).
 
 ## Technology stack
 
@@ -87,7 +110,7 @@ Tetrastar is a feature-oriented modular monolith. The frontend and backend depen
 | ------------------------------ | ----------------------------------------------------- |
 | Language and runtime           | TypeScript, Node.js, npm workspaces                   |
 | Frontend                       | React, Vite, Tailwind CSS, Base UI, shadcn/ui, Lucide |
-| Backend                        | Fastify, `@fastify/static`                            |
+| Backend                        | Fastify, `@fastify/static`, `node:sqlite`             |
 | Static analysis and formatting | TypeScript, ESLint, Dependency Cruiser, Prettier      |
 | Testing and CI                 | Vitest, Playwright, GitHub Actions                    |
 
@@ -114,7 +137,7 @@ Run commands from the repository root. Before the first headless browser run, in
 
 - **Continuous integration.** The [Quality workflow](.github/workflows/quality.yml) runs `npm run verify` on pushes and pull requests. It uploads available Playwright reports and test results when verification fails.
 - **Architectural enforcement.** [Dependency Cruiser](.dependency-cruiser.js) checks resolved imports across workspaces and modules. [ESLint](eslint.config.js) restricts direct store access, public exports and HTTP calls. Reviewers check that each piece of state has one owner.
-- **Runtime verification.** Playwright starts an isolated Fastify server. The [smoke test](e2e/smoke.spec.ts) checks the health response and visible connection status, and fails on browser or network errors. Changes to other behavior need their own direct checks.
+- **Runtime verification.** Fastify injection defaults to in-memory SQLite. Persistence tests create and remove unique temporary directories. Playwright starts an isolated Fastify server with `NODE_ENV=test`, which forces in-memory storage even if `TETRASTAR_DATA_DIR` is set. The [smoke test](e2e/smoke.spec.ts) checks the health response and visible connection status, and fails on browser or network errors. Changes to other behavior need their own direct checks.
 
 ## Repository-local agent skills
 

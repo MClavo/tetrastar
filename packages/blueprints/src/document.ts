@@ -38,7 +38,7 @@ const definition = z
           path,
           message: "Missing node position.",
         });
-      const ordinal = Number(item.referenceKey.split("_")[1]);
+      const ordinal = referenceOrdinal(item.referenceKey);
       if (
         !Number.isSafeInteger(ordinal) ||
         ordinal < 1 ||
@@ -85,7 +85,7 @@ const definition = z
 
 export type BlueprintDefinition = z.infer<typeof definition>;
 export const schemaVersion = 1;
-const document = z.strictObject({
+const metadata = z.strictObject({
   schemaVersion: z.literal(schemaVersion, {
     error: "Unsupported blueprint schema version.",
   }),
@@ -94,8 +94,14 @@ const document = z.strictObject({
   revision: z.int().nonnegative(),
   createdAt: z.iso.datetime(),
   updatedAt: z.iso.datetime(),
-  definition,
 });
+const document = metadata.extend({ definition });
+export type BlueprintMetadata = z.infer<typeof metadata>;
+
+export function parseMetadata(value: unknown): BlueprintMetadata {
+  return metadata.parse(value);
+}
+
 export type BlueprintDocument = z.infer<typeof document>;
 
 export function parseDefinition(value: unknown): BlueprintDefinition {
@@ -106,4 +112,30 @@ export function parseDocument(value: unknown): BlueprintDocument {
 }
 export function serializeDocument(value: BlueprintDocument): string {
   return JSON.stringify(parseDocument(value));
+}
+
+function referenceOrdinal(key: string) {
+  return Number(key.split("_")[1]);
+}
+
+// Both definitions have passed structural validation independently.
+export function referenceUpdateError(
+  old: BlueprintDefinition,
+  definition: BlueprintDefinition,
+) {
+  for (const type of ["Input", "Codex", "Output"] as const) {
+    if (definition.issued[type] < old.issued[type])
+      return "Issued counters cannot decrease.";
+  }
+  for (const node of Object.values(definition.nodes)) {
+    const original = old.nodes[node.id];
+    const ordinal = referenceOrdinal(node.referenceKey);
+    if (
+      original
+        ? original.referenceKey !== node.referenceKey
+        : ordinal <= old.issued[node.type]
+    )
+      return "Reference keys cannot be changed or reused.";
+  }
+  return null;
 }

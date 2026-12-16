@@ -16,6 +16,9 @@ export {
 export {
   schemaVersion,
   parseDocument,
+  parseMetadata,
+  referenceUpdateError,
+  type BlueprintMetadata,
   parseDefinition,
   serializeDocument,
   type BlueprintDefinition,
