@@ -54,7 +54,7 @@ test("migrates once, stores only the definition as JSON and reopens complete dra
   await app.close();
   const db = new DatabaseSync(path);
   try {
-    expect(db.prepare("PRAGMA user_version").get()?.user_version).toBe(1);
+    expect(db.prepare("PRAGMA user_version").get()?.user_version).toBe(2);
     expect(
       db.prepare("SELECT definition FROM blueprints").get()?.definition,
     ).toBe(JSON.stringify(definition));
@@ -117,7 +117,7 @@ test("conditional SQL prevents stale writes across independent connections", asy
   expect(second.find(doc.id)).toEqual(updated);
 });
 
-test("opens an existing version 1 database and preserves every document", async () => {
+test("migrates a version 1 database to version 2 and preserves every document", async () => {
   const legacyPath = join(directory, "legacy.sqlite");
   const documents = ["first", "second"].map((id, index) => ({
     ...draft,
@@ -160,6 +160,12 @@ test("opens an existing version 1 database and preserves every document", async 
 
   await app.close();
   app = buildApp(legacyPath);
+  using migrated = new DatabaseSync(legacyPath);
+  expect(migrated.prepare("PRAGMA user_version").get()?.user_version).toBe(2);
+  expect(
+    migrated.prepare("PRAGMA table_list('workspaces')").get()?.strict,
+  ).toBe(1);
+  expect((await app.inject("/api/workspaces")).json()).toEqual([]);
   const listing = await app.inject(url);
   expect(listing.statusCode).toBe(200);
   expect(listing.json()).toMatchObject(documents.map(({ id }) => ({ id })));

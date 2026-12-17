@@ -1,3 +1,9 @@
+import {
+  fields,
+  revision,
+  requestFailure,
+  protectLocalApi,
+} from "../../../shared/http/index.ts";
 import type { FastifyInstance } from "fastify";
 import { parseDefinition, schemaVersion } from "@tetrastar/blueprints";
 import {
@@ -8,26 +14,6 @@ import {
   type blueprintService,
   type Draft,
 } from "../application/blueprints.ts";
-
-function fields(body: unknown, allowed: string[]): Record<string, unknown> {
-  if (
-    !body ||
-    typeof body !== "object" ||
-    Array.isArray(body) ||
-    Object.keys(body).some((key) => !allowed.includes(key))
-  )
-    throw new InvalidDraft(
-      "Expected a JSON object with only the documented fields.",
-    );
-  return Object.fromEntries(Object.entries(body));
-}
-
-function revision(body: Record<string, unknown>) {
-  const value = body.expectedRevision;
-  if (typeof value !== "number" || !Number.isSafeInteger(value) || value < 0)
-    throw new InvalidDraft("Expected a nonnegative integer expectedRevision.");
-  return value;
-}
 
 function draft(body: Record<string, unknown>): Draft {
   if (body.schemaVersion !== schemaVersion) throw new UnsupportedVersion();
@@ -45,6 +31,7 @@ export function blueprintRoutes(
   app: FastifyInstance,
   service: ReturnType<typeof blueprintService>,
 ) {
+  protectLocalApi(app);
   app.setErrorHandler((error, request, reply) => {
     function fail(statusCode: number, error: string, message: string) {
       return reply.code(statusCode).send({ statusCode, error, message });
@@ -65,50 +52,7 @@ export function blueprintRoutes(
       );
     if (error instanceof MissingBlueprint)
       return fail(404, "Not Found", "Blueprint not found.");
-    if (error instanceof Error && "statusCode" in error) {
-      if (error.statusCode === 413)
-        return fail(413, "Payload Too Large", "Request body too large.");
-      if (error.statusCode === 415)
-        return fail(
-          415,
-          "Unsupported Media Type",
-          "Expected application/json.",
-        );
-      if (error.statusCode === 400)
-        return fail(400, "Bad Request", "Invalid request body.");
-    }
-    request.log.error({ err: error }, "Blueprint storage operation failed");
-    return fail(
-      500,
-      "Internal Server Error",
-      "Blueprint storage operation failed.",
-    );
-  });
-
-  app.addHook("onRequest", async (request, reply) => {
-    const { host, origin } = request.headers;
-    if (
-      !host ||
-      !/^(?:127\.0\.0\.1|localhost)(?::\d+)?$/i.test(host) ||
-      (origin !== undefined && origin !== "http://" + host) ||
-      request.headers["sec-fetch-site"] === "cross-site"
-    )
-      return reply.code(403).send({
-        statusCode: 403,
-        error: "Forbidden",
-        message: "Local same-origin requests only.",
-      });
-    if (
-      ["POST", "PUT", "DELETE"].includes(request.method) &&
-      !/^application\/json(?:\s*;|$)/i.test(
-        request.headers["content-type"] ?? "",
-      )
-    )
-      return reply.code(415).send({
-        statusCode: 415,
-        error: "Unsupported Media Type",
-        message: "Expected application/json.",
-      });
+    return requestFailure(error, request, reply, "Blueprint");
   });
 
   const base = "/api/blueprints";

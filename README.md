@@ -14,6 +14,7 @@ A local-first visual development environment for reusable AI workflows.
 - [Development status](#development-status)
 - [Getting started](#getting-started)
 - [Local blueprint API](#local-blueprint-api)
+- [Local workspace API](#local-workspace-api)
 - [Architecture](#architecture)
 - [Technology stack](#technology-stack)
 - [Development and verification](#development-and-verification)
@@ -94,19 +95,39 @@ Metadata contains all document fields except `definition`. Supply the last read 
 
 The list skips rows with invalid or unsupported metadata. When any rows are skipped, the `Tetrastar-Unavailable-Blueprints` response header gives their count. The library warns about skipped entries and keeps supported documents available.
 
+## Local workspace API
+
+[Workspaces](docs/adr/0004-local-workspaces.md) share the application database. Each record contains a server-generated UUID `id`, nonblank `name`, canonical absolute `rootPath`, integer `revision` starting at 1 and UTC ISO timestamps `createdAt` and `updatedAt`. Send only the listed fields as JSON.
+
+| Method and path                | Request body                                    | Success                                                                                                            |
+| ------------------------------ | ----------------------------------------------- | ------------------------------------------------------------------------------------------------------------------ |
+| GET /api/workspaces            | None                                            | 200 metadata array, newest update first                                                                            |
+| POST /api/workspaces           | `name`, `rootPath`                              | 201 metadata and Location header                                                                                   |
+| GET /api/workspaces/:id        | None                                            | 200 metadata                                                                                                       |
+| PUT /api/workspaces/:id        | `name`, `expectedRevision`, optional `rootPath` | 200 metadata with incremented revision                                                                             |
+| DELETE /api/workspaces/:id     | `expectedRevision`                              | 204 registration removed, files untouched                                                                          |
+| GET /api/workspaces/:id/status | None                                            | 200 `{"available":true}` or `{"available":false,"code":"missing_directory","message":"Directory does not exist."}` |
+
+Supply an absolute path on the server's OS. Registration and replacement follow symlinks and check read and traversal access. Paths are literal, without shell expansion. Omit the path or send its unchanged value to rename an unavailable workspace. Status checks never change metadata.
+
+Errors follow the blueprint response format. Invalid input returns 400, an unknown ID 404, a stale revision or duplicate directory 409, and unexpected failures 500. Directory errors include a `code`. Status uses the same codes for unavailable directories, including `invalid_path`, `missing_directory`, `not_directory`, `permission_denied`, `target_changed` and `filesystem_error`.
+
+Both APIs restrict Host to localhost or 127.0.0.1, check browser Origin when present, reject cross-site requests and require JSON writes. These checks do not authenticate callers or authorize filesystem access. Local processes can read paths, probe directory availability and change registrations with the server's privileges. Keep the service on loopback in a trusted environment. Access checks depend on OS semantics and may become stale. Registration grants no execution capability.
+
 ## Architecture
 
 Tetrastar is a feature-oriented modular monolith. The frontend and backend depend on the public API of `@tetrastar/blueprints`. The browser communicates with the backend over HTTP, and the backend owns access to local resources.
 
-| Path                                                               | Responsibility                                                              |
-| ------------------------------------------------------------------ | --------------------------------------------------------------------------- |
-| [frontend/](frontend/)                                             | React application, startup health check, shared controls and UI playground  |
-| [packages/blueprints/](packages/blueprints/)                       | Blueprint types, graph and template operations, and Zod document validation |
-| [backend/](backend/)                                               | Fastify composition, health route and static file serving                   |
-| [backend/src/modules/blueprints/](backend/src/modules/blueprints/) | Blueprint routes, application service and SQLite repository                 |
-| [e2e/](e2e/)                                                       | Chromium tests against the built application                                |
-| [docs/](docs/)                                                     | Architecture decisions and UI design guidance                               |
-| [.agents/skills/](.agents/skills/)                                 | Project-specific workflows for coding agents                                |
+| Path                                                               | Responsibility                                                                 |
+| ------------------------------------------------------------------ | ------------------------------------------------------------------------------ |
+| [frontend/](frontend/)                                             | React application, startup health check, shared controls and UI playground     |
+| [packages/blueprints/](packages/blueprints/)                       | Blueprint types, graph and template operations, and Zod document validation    |
+| [backend/](backend/)                                               | Fastify composition, health route and static file serving                      |
+| [backend/src/modules/blueprints/](backend/src/modules/blueprints/) | Blueprint routes, application service and SQLite repository                    |
+| [backend/src/modules/workspaces/](backend/src/modules/workspaces/) | Workspace routes, application service, directory validation and SQLite storage |
+| [e2e/](e2e/)                                                       | Chromium tests against the built application                                   |
+| [docs/](docs/)                                                     | Architecture decisions and UI design guidance                                  |
+| [.agents/skills/](.agents/skills/)                                 | Project-specific workflows for coding agents                                   |
 
 [ADR 0001](docs/adr/0001-feature-oriented-modular-monolith.md) defines module boundaries and state ownership. [ADR 0002](docs/adr/0002-blueprint-documents.md) describes the versioned blueprint format and editor boundary. [ADR 0003](docs/adr/0003-local-storage.md) describes SQLite and concurrency. For UI work, start with the [design reference](docs/design.md) and [playground examples](frontend/src/app/Playground.tsx).
 
