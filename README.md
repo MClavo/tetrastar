@@ -22,6 +22,7 @@ A local-first visual development environment for reusable AI workflows.
 - [Engineering practices](#engineering-practices)
 - [Repository-local agent skills](#repository-local-agent-skills)
 - [Acknowledgements](#acknowledgements)
+- [License](#license)
 
 ## Overview
 
@@ -218,3 +219,7 @@ Run commands from the repository root. Before the first headless browser run, in
 [Lauren Tan (@poteto)](https://github.com/poteto) and her [pstack project](https://github.com/cursor/plugins/tree/main/pstack) inspired Tetrastar’s approach to agent-assisted engineering. The local skills adapt her ideas about architectural design, preventing recurring mistakes and verifying behavior at runtime to Tetrastar and Codex.
 
 You can also find Lauren on [X (@poteto)](https://x.com/poteto).
+
+## License
+
+Tetrastar is licensed under the [GNU Affero General Public License, version 3 only](LICENSE).
