@@ -38,6 +38,16 @@ Saving is explicit. There is no autosave or draft recovery. Commit variable form
 
 Disconnected nodes are allowed, and connections must form sequential chains without cycles. Execution and Codex integration are still planned. No Codex setup is required.
 
+### Register a local project
+
+Open **No workspace** in the editor header (the folder with a chevron on narrow screens). Choose **Register workspace**, enter a display name and click **Choose folder…**. Select the project folder in the device's system dialog, check the displayed path and choose **Register**. Select the available row to use it for this tab.
+
+Tetrastar opens the dialog on the desktop where its backend runs. Linux requires a graphical session with `kdialog` or `zenity` installed.
+
+Open the selector again to switch projects, **Clear selection**, or **Refresh** directory availability. Use the pencil to rename or change a directory, including when a project has moved. The trash button asks for confirmation and removes only the registration. Project files stay on disk.
+
+Registrations survive reloads. Selection resets on reload and stays independent of the blueprint when you save, open or start a document. You can edit and save without a workspace. Selecting a project does not run anything.
+
 ### Variables and references
 
 Select an Input and choose **Add variable** to declare a string with a description, required flag and optional default. Choose **Save variable** to commit it. An enabled blank default means the empty string. Names are case-sensitive, unique per Input and must match `[A-Za-z_][A-Za-z0-9_]*`.
@@ -110,24 +120,29 @@ The list skips rows with invalid or unsupported metadata. When any rows are skip
 
 Supply an absolute path on the server's OS. Registration and replacement follow symlinks and check read and traversal access. Paths are literal, without shell expansion. Omit the path or send its unchanged value to rename an unavailable workspace. Status checks never change metadata.
 
+`POST /api/workspaces/choose-directory` accepts an empty JSON object and opens the system folder chooser. It returns 200 with a canonical `rootPath`, or `{ "rootPath": null }` on cancellation. It returns 409 if the chooser is already open and 503 if the system chooser cannot run. Choosing a folder leaves registrations and files untouched.
+
 Errors follow the blueprint response format. Invalid input returns 400, an unknown ID 404, a stale revision or duplicate directory 409, and unexpected failures 500. Directory errors include a `code`. Status uses the same codes for unavailable directories, including `invalid_path`, `missing_directory`, `not_directory`, `permission_denied`, `target_changed` and `filesystem_error`.
 
-Both APIs restrict Host to localhost or 127.0.0.1, check browser Origin when present, reject cross-site requests and require JSON writes. These checks do not authenticate callers or authorize filesystem access. Local processes can read paths, probe directory availability and change registrations with the server's privileges. Keep the service on loopback in a trusted environment. Access checks depend on OS semantics and may become stale. Registration grants no execution capability.
+Use the revision from the record you edited or confirmed for deletion as `expectedRevision`. A 409 with `Directory already registered.` means the canonical path is taken. For a revision conflict, keep a copy of your edits, refresh the list and review the current record before retrying. The editor keeps failed forms open. It checks each directory via `/status` when you open or refresh the list and after successful changes. A previously selected project can become unavailable and remains identified until cleared, replaced or removed.
+
+Both APIs restrict Host to localhost or 127.0.0.1, check browser Origin when present, reject cross-site requests and require JSON writes. These checks do not authenticate callers or authorize filesystem access. Local processes can open the system folder chooser, read paths, probe directory availability and change registrations with the server's privileges. Keep the service on loopback in a trusted environment. Access checks depend on OS semantics and may become stale. Registration grants no execution capability.
 
 ## Architecture
 
 Tetrastar is a feature-oriented modular monolith. The frontend and backend depend on the public API of `@tetrastar/blueprints`. The browser communicates with the backend over HTTP, and the backend owns access to local resources.
 
-| Path                                                               | Responsibility                                                                 |
-| ------------------------------------------------------------------ | ------------------------------------------------------------------------------ |
-| [frontend/](frontend/)                                             | React application, startup health check, shared controls and UI playground     |
-| [packages/blueprints/](packages/blueprints/)                       | Blueprint types, graph and template operations, and Zod document validation    |
-| [backend/](backend/)                                               | Fastify composition, health route and static file serving                      |
-| [backend/src/modules/blueprints/](backend/src/modules/blueprints/) | Blueprint routes, application service and SQLite repository                    |
-| [backend/src/modules/workspaces/](backend/src/modules/workspaces/) | Workspace routes, application service, directory validation and SQLite storage |
-| [e2e/](e2e/)                                                       | Chromium tests against the built application                                   |
-| [docs/](docs/)                                                     | Architecture decisions and UI design guidance                                  |
-| [.agents/skills/](.agents/skills/)                                 | Project-specific workflows for coding agents                                   |
+| Path                                                                   | Responsibility                                                                 |
+| ---------------------------------------------------------------------- | ------------------------------------------------------------------------------ |
+| [frontend/](frontend/)                                                 | React application, startup health check, shared controls and UI playground     |
+| [frontend/src/features/workspaces/](frontend/src/features/workspaces/) | Workspace selector, registration forms, in-memory selection and API client     |
+| [packages/blueprints/](packages/blueprints/)                           | Blueprint types, graph and template operations, and Zod document validation    |
+| [backend/](backend/)                                                   | Fastify composition, health route and static file serving                      |
+| [backend/src/modules/blueprints/](backend/src/modules/blueprints/)     | Blueprint routes, application service and SQLite repository                    |
+| [backend/src/modules/workspaces/](backend/src/modules/workspaces/)     | Workspace routes, application service, directory validation and SQLite storage |
+| [e2e/](e2e/)                                                           | Chromium tests against the built application                                   |
+| [docs/](docs/)                                                         | Architecture decisions and UI design guidance                                  |
+| [.agents/skills/](.agents/skills/)                                     | Project-specific workflows for coding agents                                   |
 
 [ADR 0001](docs/adr/0001-feature-oriented-modular-monolith.md) defines module boundaries and state ownership. [ADR 0002](docs/adr/0002-blueprint-documents.md) describes the versioned blueprint format and editor boundary. [ADR 0003](docs/adr/0003-local-storage.md) describes SQLite and concurrency. For UI work, start with the [design reference](docs/design.md) and [playground examples](frontend/src/app/Playground.tsx).
 

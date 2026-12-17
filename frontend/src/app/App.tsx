@@ -1,3 +1,4 @@
+import { WorkspaceControls } from "@/features/workspaces";
 import { useEffect, useState } from "react";
 import { BlueprintEditor } from "@/features/blueprints";
 import { Brand } from "./Brand";
@@ -20,6 +21,7 @@ export function App() {
     <main className="flex h-svh min-w-[800px] flex-col">
       <BlueprintEditor
         brand={<Brand />}
+        headerControls={<WorkspaceControls />}
         health={
           <span
             role="status"

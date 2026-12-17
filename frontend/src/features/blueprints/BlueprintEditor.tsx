@@ -179,10 +179,12 @@ function Workspace({
 }
 
 export function BlueprintEditor({
+  headerControls,
   brand,
   health,
 }: {
   brand: ReactNode;
+  headerControls: ReactNode;
   health: ReactNode;
 }) {
   const generation = useGeneration();
@@ -198,6 +200,7 @@ export function BlueprintEditor({
         />
         <BlueprintName />
         <div className="ml-auto flex shrink-0 items-center gap-1 text-muted-foreground">
+          {headerControls}
           <DocumentControls />
           <span className="mx-2 h-4 border-l" />
           <IconButton

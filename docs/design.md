@@ -35,6 +35,12 @@ Open the saved library in a compact dialog. Show names, local update times, revi
 
 Before replacing a modified draft, offer Save, Discard and Cancel. Keep the draft until its replacement loads successfully. Warn on browser exit with pending edits. Explain conflicts and failures in a dismissible dialog and leave the draft available for review.
 
+## Local workspaces
+
+Keep the optional workspace selector in the header before document status. Truncate long names and collapse to a labeled folder and chevron on narrow desktops. The app supplies [WorkspaceControls](../frontend/src/features/workspaces/) to the editor. Its selection belongs to the current tab and stays separate from the graph and document revision.
+
+Open a menu below the header control. Show folder icons, workspace names and canonical paths on two lines, with a checkmark and highlight on the current workspace. Show directory issues on the affected row. Place Add workspace and Manage workspaces below a separator. Use the management dialog for editing, deleting, refreshing directory status and clearing the selection. Open the system folder chooser from the registration and edit forms. Show the selected directory path as read-only text, preserve it if the chooser is canceled and require a selection for registration. Keep edit and delete available when a directory is missing. Retain the form on failure and confirm that deletion leaves files intact.
+
 ## Extending and checking
 
 Reuse [Base Nova controls](../frontend/src/shared/components/ui/) and keep variants with their component. Use `IconButton` inside a `TooltipProvider` for labeled icon actions. Associate fields with labels, preserve visible focus and disabled states, and return focus to a useful target when controls disappear. Aim for 4.5:1 text contrast and 3:1 for focus indicators.

@@ -6,6 +6,7 @@ import {
   sqliteBlueprintRepository,
 } from "../modules/blueprints/index.ts";
 import {
+  chooseNativeDirectory,
   resolveDirectory,
   sqliteWorkspaceRepository,
   workspaceRoutes,
@@ -14,7 +15,10 @@ import {
 } from "../modules/workspaces/index.ts";
 import { openDatabase } from "../shared/sqlite/index.ts";
 
-export function buildApp(databasePath = ":memory:") {
+export function buildApp(
+  databasePath = ":memory:",
+  chooseDirectory = chooseNativeDirectory,
+) {
   const app = Fastify();
   const database = openDatabase(databasePath, [
     blueprintSchemaV1,
@@ -37,7 +41,12 @@ export function buildApp(databasePath = ":memory:") {
       )
       .register(
         (scope, options, done) => {
-          workspaceRoutes(scope, options.workspaces);
+          workspaceRoutes(
+            scope,
+            options.workspaces,
+            chooseDirectory,
+            resolveDirectory,
+          );
           done();
         },
         { workspaces },

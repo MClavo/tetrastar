@@ -10,7 +10,7 @@ import {
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { DatabaseSync } from "node:sqlite";
-import { afterEach, beforeEach, expect, test } from "vitest";
+import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import { buildApp } from "../src/app/app.ts";
 import {
   MissingWorkspace,
@@ -25,6 +25,8 @@ let directory: string;
 let project: string;
 let dbPath: string;
 let app: ReturnType<typeof buildApp>;
+const chooser = url + "/choose-directory";
+const chooseDirectory = vi.fn<() => Promise<string | null>>();
 
 beforeEach(() => {
   directory = realpathSync.native(
@@ -33,7 +35,8 @@ beforeEach(() => {
   project = join(directory, "project");
   mkdirSync(project);
   dbPath = join(directory, "app.sqlite");
-  app = buildApp(dbPath);
+  chooseDirectory.mockReset().mockResolvedValue(null);
+  app = buildApp(dbPath, chooseDirectory);
 });
 
 afterEach(async () => {
@@ -144,6 +147,50 @@ test("rejects malformed, forged and unusable input before storing anything", asy
     expect(response.json()).toMatchObject({ code });
   }
   expect((await app.inject(url)).json()).toEqual([]);
+});
+
+test("returns only a validated folder from the system chooser and handles cancellation", async () => {
+  const choose = () =>
+    app.inject({ method: "POST", url: chooser, payload: {} });
+  expect((await choose()).json()).toEqual({ rootPath: null });
+
+  chooseDirectory.mockResolvedValueOnce(project + "/.");
+  const selected = await choose();
+  expect(selected.statusCode).toBe(200);
+  expect(selected.json()).toEqual({ rootPath: project });
+  expect(selected.headers["cache-control"]).toBe("no-store");
+
+  chooseDirectory.mockResolvedValueOnce(dbPath);
+  const invalid = await choose();
+  expect(invalid.statusCode).toBe(400);
+  expect(invalid.json()).toMatchObject({ code: "not_directory" });
+  expect((await app.inject(url)).json()).toEqual([]);
+});
+
+test("rejects extra arguments and concurrent requests for the native dialog", async () => {
+  const choose = (payload = {}) =>
+    app.inject({ method: "POST", url: chooser, payload });
+  expect((await choose({ path: project })).statusCode).toBe(400);
+  expect(chooseDirectory).not.toHaveBeenCalled();
+
+  const started = Promise.withResolvers<void>();
+  const finish = Promise.withResolvers<string | null>();
+  chooseDirectory.mockImplementationOnce(() => {
+    started.resolve();
+    return finish.promise;
+  });
+  const result = choose().then((response) => response);
+  await started.promise;
+  try {
+    expect((await choose()).statusCode).toBe(409);
+    expect(chooseDirectory).toHaveBeenCalledTimes(1);
+  } finally {
+    finish.resolve(null);
+  }
+  expect((await result).json()).toEqual({ rootPath: null });
+  chooseDirectory.mockRejectedValueOnce(new Error("No display"));
+  expect((await choose()).statusCode).toBe(503);
+  expect((await choose()).statusCode).toBe(200);
 });
 
 test("rejects canonical duplicates on both insert and replacement", async () => {
@@ -263,6 +310,10 @@ test("requires local same-origin requests and JSON mutations", async () => {
     { "sec-fetch-site": "cross-site" },
   ]) {
     expect((await app.inject({ url, headers })).statusCode).toBe(403);
+    expect(
+      (await app.inject({ method: "POST", url: chooser, headers, payload: {} }))
+        .statusCode,
+    ).toBe(403);
   }
   for (const method of ["POST", "PUT", "DELETE"] as const) {
     expect(
