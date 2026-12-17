@@ -1,11 +1,11 @@
-import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { DatabaseSync } from "node:sqlite";
 import { createNode, parseDocument } from "@tetrastar/blueprints";
 import { afterEach, beforeEach, expect, test } from "vitest";
 import { buildApp } from "../src/app/app.ts";
-import { openBlueprintDatabase } from "../src/modules/blueprints/index.ts";
+import { sqliteBlueprintRepository } from "../src/modules/blueprints/index.ts";
 
 const url = "/api/blueprints";
 const nodes = {
@@ -106,19 +106,67 @@ test("migrates once, stores only the definition as JSON and reopens complete dra
 
 test("conditional SQL prevents stale writes across independent connections", async () => {
   const doc = await create();
-  const first = openBlueprintDatabase(path);
-  const second = openBlueprintDatabase(path);
-  try {
-    const updated = { ...doc, name: "Winner", revision: 2 };
-    expect(first.repository.replace(updated, 1)).toBe(true);
-    expect(second.repository.replace({ ...updated, name: "Lost" }, 1)).toBe(
-      false,
+  using firstConnection = new DatabaseSync(path);
+  using secondConnection = new DatabaseSync(path);
+  const first = sqliteBlueprintRepository(firstConnection);
+  const second = sqliteBlueprintRepository(secondConnection);
+  const updated = { ...doc, name: "Winner", revision: 2 };
+  expect(first.replace(updated, 1)).toBe(true);
+  expect(second.replace({ ...updated, name: "Lost" }, 1)).toBe(false);
+  expect(second.remove(doc.id, 1)).toBe(false);
+  expect(second.find(doc.id)).toEqual(updated);
+});
+
+test("opens an existing version 1 database and preserves every document", async () => {
+  const legacyPath = join(directory, "legacy.sqlite");
+  const documents = ["first", "second"].map((id, index) => ({
+    ...draft,
+    id,
+    name: `${draft.name} ${id}`,
+    createdAt: "2026-12-01T10:00:00.000Z",
+    updatedAt: "2026-12-02T10:00:00.000Z",
+    revision: index + 2,
+  }));
+  {
+    using legacy = new DatabaseSync(legacyPath);
+    // Keep this fixture independent of the current application migrations.
+    legacy.exec(`
+      CREATE TABLE blueprints (
+        id TEXT PRIMARY KEY CHECK(length(id) > 0),
+        name TEXT NOT NULL,
+        createdAt TEXT NOT NULL,
+        updatedAt TEXT NOT NULL,
+        schemaVersion INTEGER NOT NULL CHECK(schemaVersion > 0),
+        revision INTEGER NOT NULL CHECK(revision BETWEEN 0 AND 9007199254740991),
+        definition TEXT NOT NULL CHECK(json_valid(definition) AND json_type(definition) = 'object')
+      ) STRICT;
+      PRAGMA user_version = 1;
+    `);
+    const insert = legacy.prepare(
+      "INSERT INTO blueprints VALUES (?, ?, ?, ?, ?, ?, ?)",
     );
-    expect(second.repository.remove(doc.id, 1)).toBe(false);
-    expect(second.repository.find(doc.id)).toEqual(updated);
-  } finally {
-    first.close();
-    second.close();
+    for (const document of documents) {
+      insert.run(
+        document.id,
+        document.name,
+        document.createdAt,
+        document.updatedAt,
+        document.schemaVersion,
+        document.revision,
+        JSON.stringify(document.definition),
+      );
+    }
+  }
+
+  await app.close();
+  app = buildApp(legacyPath);
+  const listing = await app.inject(url);
+  expect(listing.statusCode).toBe(200);
+  expect(listing.json()).toMatchObject(documents.map(({ id }) => ({ id })));
+  for (const document of documents) {
+    const response = await app.inject(url + "/" + document.id);
+    expect(response.statusCode).toBe(200);
+    expect(response.json()).toEqual(document);
   }
 });
 
@@ -272,19 +320,4 @@ test("lists healthy documents and reports incompatible or invalid metadata", asy
   });
   expect((await app.inject(url + "/" + future.id)).statusCode).toBe(422);
   expect((await app.inject(url + "/" + invalid.id)).statusCode).toBe(500);
-});
-
-test("fails closed on unknown database versions, conflicting schemas and corrupt files", () => {
-  const file = join(directory, "other.sqlite");
-  const db = new DatabaseSync(file);
-  db.exec("PRAGMA user_version = 99");
-  expect(() => buildApp(file)).toThrow(/database version/);
-  db.exec("PRAGMA user_version = 0; CREATE TABLE blueprints (original TEXT)");
-  expect(() => buildApp(file)).toThrow();
-  expect(db.prepare("PRAGMA user_version").get()?.user_version).toBe(0);
-  db.close();
-  const corrupt = join(directory, "broken.sqlite");
-  writeFileSync(corrupt, "not a database");
-  expect(() => buildApp(corrupt)).toThrow();
-  expect(readFileSync(corrupt, "utf8")).toBe("not a database");
 });

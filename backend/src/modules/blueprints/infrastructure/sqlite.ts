@@ -1,4 +1,4 @@
-import { DatabaseSync, type SQLOutputValue } from "node:sqlite";
+import type { DatabaseSync, SQLOutputValue } from "node:sqlite";
 import {
   parseDocument,
   parseMetadata,
@@ -9,33 +9,6 @@ import {
   UnsupportedVersion,
   type BlueprintRepository,
 } from "../application/blueprints.ts";
-
-function migrate(db: DatabaseSync) {
-  db.exec("BEGIN IMMEDIATE");
-  try {
-    const version = db.prepare("PRAGMA user_version").get()?.user_version;
-    if (version === 0) {
-      db.exec(`
-        CREATE TABLE blueprints (
-          id TEXT PRIMARY KEY CHECK(length(id) > 0),
-          name TEXT NOT NULL,
-          createdAt TEXT NOT NULL,
-          updatedAt TEXT NOT NULL,
-          schemaVersion INTEGER NOT NULL CHECK(schemaVersion > 0),
-          revision INTEGER NOT NULL CHECK(revision BETWEEN 0 AND 9007199254740991),
-          definition TEXT NOT NULL CHECK(json_valid(definition) AND json_type(definition) = 'object')
-        ) STRICT;
-        PRAGMA user_version = 1;
-      `);
-    } else if (version !== 1) {
-      throw new Error("Unsupported Tetrastar database version.");
-    }
-    db.exec("COMMIT");
-  } catch (error) {
-    db.exec("ROLLBACK");
-    throw error;
-  }
-}
 
 function supported(
   row: Record<string, SQLOutputValue>,
@@ -52,7 +25,9 @@ function supported(
   };
 }
 
-function prepareRepository(db: DatabaseSync): BlueprintRepository {
+export function sqliteBlueprintRepository(
+  db: DatabaseSync,
+): BlueprintRepository {
   const columns = "id, name, createdAt, updatedAt, schemaVersion, revision";
   const list = db.prepare(
     `SELECT ${columns} FROM blueprints ORDER BY updatedAt DESC, id`,
@@ -128,15 +103,4 @@ function prepareRepository(db: DatabaseSync): BlueprintRepository {
     remove: (id, expectedRevision) =>
       remove.run(id, expectedRevision).changes === 1,
   };
-}
-
-export function openBlueprintDatabase(path: string) {
-  const db = new DatabaseSync(path, { timeout: 3000 });
-  try {
-    migrate(db);
-    return { repository: prepareRepository(db), close: () => db.close() };
-  } catch (error) {
-    db.close();
-    throw error;
-  }
 }

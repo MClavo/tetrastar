@@ -4,7 +4,9 @@ Accepted · 2026-12-16
 
 ## Ownership
 
-The backend app opens one `node:sqlite` connection, injects the repository into the blueprint service and closes the database on Fastify shutdown. The module's routes validate the [HTTP contract](../../README.md#local-blueprint-api) and translate failures. The service owns document identity, timestamps and revision policy. Shared schemas validate incoming definitions and reconstructed documents. Listing reads and validates only metadata.
+The backend app owns one `node:sqlite` connection for all persisted modules. The app supplies ordered schema migrations to the shared SQLite infrastructure, which opens and migrates the database before the app constructs repositories. The app injects the connection into the blueprint repository and the repository into the blueprint service. The blueprint module owns its schema SQL and repository queries. The SQLite infrastructure closes the connection if migration fails. The app closes it if composition fails or Fastify shuts down.
+
+The module's routes validate the [HTTP contract](../../README.md#local-blueprint-api) and translate failures. The service owns document identity, timestamps and revision policy. Shared schemas validate incoming definitions and reconstructed documents. Listing reads and validates only metadata.
 
 ## Storage and concurrency
 
