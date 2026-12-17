@@ -53,9 +53,15 @@ async function request(path: string, method = "GET", body?: unknown) {
 }
 
 export async function listDocuments() {
-  const data: unknown = await (await request(base)).json();
+  const response = await request(base);
+  const data: unknown = await response.json();
   if (!Array.isArray(data)) throw new Error("Invalid list");
-  return data.map(parseMetadata);
+  const unavailable = Number(
+    response.headers.get("Tetrastar-Unavailable-Blueprints"),
+  );
+  if (!Number.isSafeInteger(unavailable) || unavailable < 0)
+    throw new Error("Invalid unavailable blueprint count");
+  return { items: data.map(parseMetadata), unavailable };
 }
 
 export async function readDocument(id: string) {

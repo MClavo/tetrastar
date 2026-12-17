@@ -1,4 +1,4 @@
-import { beforeEach, afterEach, expect, it, vi } from "vitest";
+import { assert, beforeEach, afterEach, expect, it, vi } from "vitest";
 import { schemaVersion, type BlueprintDocument } from "@tetrastar/blueprints";
 import {
   addNode,
@@ -42,6 +42,7 @@ it("compares only persistent fields and recognizes reversions", () => {
   expect(hasChanges()).toBe(false);
   const id = addNode("Codex", position);
   const input = addNode("Input", position);
+  assert(id && input);
   saveVariable(input, { name: "topic", description: "", required: false });
   restoreDocument(document());
   selectElement(id, true);
@@ -62,7 +63,9 @@ it("compares only persistent fields and recognizes reversions", () => {
   expect(hasChanges()).toBe(true);
   setPrompt(id, "");
   expect(hasChanges()).toBe(false);
-  deleteElement(addNode("Output", position));
+  const retired = addNode("Output", position);
+  assert(retired);
+  deleteElement(retired);
   expect(hasChanges()).toBe(true);
 });
 
@@ -169,6 +172,7 @@ it("guards deletion with the active revision and leaves unrelated edits intact",
 
 it("advances the revision without replacing graph edits during an update", async () => {
   const id = addNode("Codex", position);
+  assert(id);
   restoreDocument(document("active", 3));
   setPrompt(id, "Submitted");
   const response = document("active", 4);

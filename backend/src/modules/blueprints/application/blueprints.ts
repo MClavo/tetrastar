@@ -9,7 +9,7 @@ import {
 export type Draft = Pick<BlueprintDocument, "name" | "definition">;
 
 export interface BlueprintRepository {
-  list(): BlueprintMetadata[];
+  list(): { items: BlueprintMetadata[]; unavailable: number };
   find(id: string): BlueprintDocument | undefined;
   insert(document: BlueprintDocument): void;
   replace(document: BlueprintDocument, expectedRevision: number): boolean;

@@ -114,7 +114,13 @@ export function blueprintRoutes(
   const base = "/api/blueprints";
   type Item = { Params: { id: string } };
   const keys = ["schemaVersion", "name", "definition"];
-  app.get(base, () => service.list());
+  app.get(base, (...[, reply]) => {
+    const { items, unavailable } = service.list();
+    const response = unavailable
+      ? reply.header("Tetrastar-Unavailable-Blueprints", String(unavailable))
+      : reply;
+    return response.send(items);
+  });
   app.post(base, (request, reply) => {
     const result = service.create(draft(fields(request.body, keys)));
     return reply

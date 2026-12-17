@@ -15,7 +15,7 @@ export const useSelectedNode = (): Readonly<BlueprintNode> | undefined =>
   useStore(editor, (s) =>
     s.selectedId ? s.blueprint.nodes[s.selectedId] : undefined,
   );
-export const useConnectionError = () => useStore(editor, (s) => s.error);
+export const useEditorError = () => useStore(editor, (s) => s.error);
 
 export const useGeneration = () => useStore(editor, (s) => s.generation);
 export const useSavedId = () => useStore(editor, (s) => s.saved?.id);

@@ -10,6 +10,7 @@ import { nodeLabels } from "./labels";
 import type { BlueprintNode, Link } from "@tetrastar/blueprints";
 import {
   deleteElement,
+  connect,
   selectElement,
   updateLayout,
   useLayout,
@@ -17,6 +18,21 @@ import {
   useLinks,
   useSelectedId,
 } from "./state";
+
+// React Flow interpolates IDs into selectors. Encode unsafe UTF-16 code units
+// and the escape marker itself so distinct document IDs stay distinct.
+export function flowId(id: string) {
+  return id.replace(
+    /[^A-Za-z0-9_-]/g,
+    (char) => "%" + char.charCodeAt(0).toString(16).padStart(4, "0"),
+  );
+}
+
+function documentId(id: string) {
+  return id.replace(/%[0-9a-f]{4}/g, (escape) =>
+    String.fromCharCode(Number.parseInt(escape.slice(1), 16)),
+  );
+}
 
 export type FlowNode = Node<
   { node: Readonly<BlueprintNode>; label: string },
@@ -39,7 +55,7 @@ function project(
   )
     return cached;
   const node: FlowNode = {
-    id: data.id,
+    id: flowId(data.id),
     type: "blueprint",
     ariaLabel: label,
     data: { node: data, label },
@@ -62,7 +78,9 @@ export function projectEdge(
   if (cached?.selected === selected && cached.ariaLabel === ariaLabel)
     return cached;
   const edge = {
-    ...link,
+    id: flowId(link.id),
+    source: flowId(link.source),
+    target: flowId(link.target),
     selected,
     ariaLabel,
     markerEnd: { type: MarkerType.ArrowClosed },
@@ -103,14 +121,26 @@ export function useFlowGraph() {
 export const onNodesChange: OnNodesChange<FlowNode> = (changes) => {
   for (const change of changes) {
     if (change.type === "position" || change.type === "dimensions")
-      updateLayout(change.id, change);
-    if (change.type === "select") selectElement(change.id, change.selected);
-    if (change.type === "remove") deleteElement(change.id);
+      updateLayout(documentId(change.id), change);
+    if (change.type === "select")
+      selectElement(documentId(change.id), change.selected);
+    if (change.type === "remove") deleteElement(documentId(change.id));
   }
 };
 export const onEdgesChange: OnEdgesChange = (changes) => {
   for (const change of changes) {
-    if (change.type === "select") selectElement(change.id, change.selected);
-    if (change.type === "remove") deleteElement(change.id);
+    if (change.type === "select")
+      selectElement(documentId(change.id), change.selected);
+    if (change.type === "remove") deleteElement(documentId(change.id));
   }
 };
+
+export function onConnect({
+  source,
+  target,
+}: {
+  source: string;
+  target: string;
+}) {
+  connect(documentId(source), documentId(target));
+}

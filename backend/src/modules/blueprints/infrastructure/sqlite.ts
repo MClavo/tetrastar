@@ -3,6 +3,7 @@ import {
   parseDocument,
   parseMetadata,
   schemaVersion,
+  type BlueprintMetadata,
 } from "@tetrastar/blueprints";
 import {
   UnsupportedVersion,
@@ -36,9 +37,19 @@ function migrate(db: DatabaseSync) {
   }
 }
 
-function supported(row: Record<string, SQLOutputValue>) {
-  if (row.schemaVersion !== schemaVersion) throw new UnsupportedVersion();
-  return row;
+function supported(
+  row: Record<string, SQLOutputValue>,
+): Record<string, SQLOutputValue> {
+  if (row.schemaVersion !== BigInt(schemaVersion))
+    throw new UnsupportedVersion();
+  // The table constrains revisions to JavaScript's safe integer range.
+  const { revision } = row;
+  return {
+    ...row,
+    schemaVersion,
+    revision:
+      typeof revision === "bigint" ? Number(revision) : (revision ?? null),
+  };
 }
 
 function prepareRepository(db: DatabaseSync): BlueprintRepository {
@@ -49,6 +60,9 @@ function prepareRepository(db: DatabaseSync): BlueprintRepository {
   const find = db.prepare(
     `SELECT ${columns}, definition FROM blueprints WHERE id = ?`,
   );
+  // SQLite versions can exceed the JavaScript safe integer range.
+  list.setReadBigInts(true);
+  find.setReadBigInts(true);
   const insert = db.prepare(
     `INSERT INTO blueprints (${columns}, definition) VALUES (?, ?, ?, ?, ?, ?, ?)`,
   );
@@ -59,7 +73,18 @@ function prepareRepository(db: DatabaseSync): BlueprintRepository {
     "DELETE FROM blueprints WHERE id = ? AND revision = ?",
   );
   return {
-    list: () => list.all().map((row) => parseMetadata(supported(row))),
+    list() {
+      const items: BlueprintMetadata[] = [];
+      let unavailable = 0;
+      for (const row of list.all()) {
+        try {
+          items.push(parseMetadata(supported(row)));
+        } catch {
+          unavailable++;
+        }
+      }
+      return { items, unavailable };
+    },
     find(id) {
       const row = find.get(id);
       if (!row) return undefined;

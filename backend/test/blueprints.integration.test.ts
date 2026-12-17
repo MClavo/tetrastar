@@ -244,6 +244,36 @@ test("does not overwrite unsupported or corrupt data or leak storage details", a
   }
 });
 
+test("lists healthy documents and reports incompatible or invalid metadata", async () => {
+  const { definition: saved, ...healthy } = await create();
+  const future = await create();
+  const invalid = await create();
+  const db = new DatabaseSync(path);
+  try {
+    db.prepare("UPDATE blueprints SET schemaVersion = ? WHERE id = ?").run(
+      9223372036854775807n,
+      future.id,
+    );
+    db.prepare("UPDATE blueprints SET updatedAt = ? WHERE id = ?").run(
+      "invalid timestamp",
+      invalid.id,
+    );
+  } finally {
+    db.close();
+  }
+
+  const result = await app.inject(url);
+  expect(result.statusCode).toBe(200);
+  expect(result.headers["tetrastar-unavailable-blueprints"]).toBe("2");
+  expect(result.json()).toEqual([healthy]);
+  expect((await app.inject(url + "/" + healthy.id)).json()).toEqual({
+    ...healthy,
+    definition: saved,
+  });
+  expect((await app.inject(url + "/" + future.id)).statusCode).toBe(422);
+  expect((await app.inject(url + "/" + invalid.id)).statusCode).toBe(500);
+});
+
 test("fails closed on unknown database versions, conflicting schemas and corrupt files", () => {
   const file = join(directory, "other.sqlite");
   const db = new DatabaseSync(file);

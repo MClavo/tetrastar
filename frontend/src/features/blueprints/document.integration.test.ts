@@ -1,6 +1,6 @@
 import React, { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
-import { expect, it, vi } from "vitest";
+import { assert, expect, it, vi } from "vitest";
 import { schemaVersion, serializeDocument } from "@tetrastar/blueprints";
 import {
   addNode,
@@ -12,7 +12,7 @@ import {
   saveVariable,
   setPrompt,
   updateLayout,
-  useConnectionError,
+  useEditorError,
   useLayout,
   useSelectedId,
 } from "./state";
@@ -26,6 +26,7 @@ it("restores only durable fields and continues issuing keys after deletion", () 
   const position = { x: -10, y: 15 };
   renameBlueprint("Review");
   const input = addNode("Input", position);
+  assert(input);
   saveVariable(input, {
     name: "topic",
     description: "",
@@ -33,9 +34,12 @@ it("restores only durable fields and continues issuing keys after deletion", () 
     defaultValue: "",
   });
   const codex = addNode("Codex", position);
+  assert(codex);
   setPrompt(codex, "{{input_1.topic}} {{broken");
   connect(input, codex);
-  deleteElement(addNode("Codex", position));
+  const retired = addNode("Codex", position);
+  assert(retired);
+  deleteElement(retired);
   const moved = { x: 100, y: 70 };
   updateLayout(codex, {
     position: moved,
@@ -65,17 +69,19 @@ it("restores only durable fields and continues issuing keys after deletion", () 
   expect(extractDraft()).toStrictEqual(before);
   restoreDocument(JSON.parse(json));
   expect(extractDraft()).toStrictEqual(draft);
+  const expectedLayout = {
+    [input]: { position },
+    [codex]: { position: moved },
+  };
   function Probe() {
-    expect(useLayout()).toStrictEqual({
-      [input]: { position },
-      [codex]: { position: moved },
-    });
+    expect(useLayout()).toStrictEqual(expectedLayout);
     expect(useSelectedId()).toBeNull();
-    expect(useConnectionError()).toBeNull();
+    expect(useEditorError()).toBeNull();
     return null;
   }
   renderToStaticMarkup(createElement(Probe));
   const next = addNode("Codex", position);
+  assert(next);
   expect(extractDraft().definition.nodes[next]?.referenceKey).toBe("codex_3");
   saveVariable(input, { name: "extra", description: "", required: false });
   expect(extractDraft().definition.nodes[input]).toMatchObject({

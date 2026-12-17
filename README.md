@@ -92,6 +92,8 @@ curl -H 'Content-Type: application/json' http://127.0.0.1:3000/api/blueprints \
 
 Metadata contains all document fields except `definition`. Supply the last read revision on each change. A 409 means reload and reconcile before retrying. Other errors include 400 for invalid drafts, 403 for foreign origins, 404 for missing documents, 413 for bodies over Fastify's default 1 MiB, 415 for non-JSON writes, 422 for unsupported document versions and 500 for storage failures. Errors include `statusCode`, `error` and `message`. The API is local and unauthenticated.
 
+The list skips rows with invalid or unsupported metadata. When any rows are skipped, the `Tetrastar-Unavailable-Blueprints` response header gives their count. The library warns about skipped entries and keeps supported documents available.
+
 ## Architecture
 
 Tetrastar is a feature-oriented modular monolith. The frontend and backend depend on the public API of `@tetrastar/blueprints`. The browser communicates with the backend over HTTP, and the backend owns access to local resources.
@@ -130,18 +132,19 @@ The editor uses React Flow for the canvas, Zustand Vanilla with Immer for shared
 
 Run commands from the repository root. Before the first headless browser run, install Chromium with `npx playwright install --only-shell chromium`.
 
-| Command                    | Purpose                                                 |
-| -------------------------- | ------------------------------------------------------- |
-| `npm run format:check`     | Check formatting without writing files                  |
-| `npm run lint`             | Run ESLint with zero warnings allowed                   |
-| `npm run typecheck`        | Check all workspaces and root TypeScript files          |
-| `npm run check:deps`       | Check import boundaries and runtime cycles              |
-| `npm run test:unit`        | Run unit tests                                          |
-| `npm run test:integration` | Run integration tests                                   |
-| `npm test`                 | Run both Vitest suites                                  |
-| `npm run test:e2e`         | Build and run Chromium tests                            |
-| `npm run check`            | Run all static checks, both Vitest suites and the build |
-| `npm run verify`           | Run `check`, then test the build in Chromium            |
+| Command                    | Purpose                                                  |
+| -------------------------- | -------------------------------------------------------- |
+| `npm run format:check`     | Check formatting without writing files                   |
+| `npm run lint`             | Run ESLint with zero warnings allowed                    |
+| `npm run typecheck`        | Check all workspaces and root TypeScript files           |
+| `npm run check:deps`       | Check import boundaries and runtime cycles               |
+| `npm run test:unit`        | Run unit tests                                           |
+| `npm run test:integration` | Run integration tests                                    |
+| `npm test`                 | Run both Vitest suites                                   |
+| `npm run test:e2e`         | Build and run Chromium tests                             |
+| `npm run test:e2e:dev`     | Test blueprint writes through the Vite development proxy |
+| `npm run check`            | Run all static checks, both Vitest suites and the build  |
+| `npm run verify`           | Run `check` and both Chromium suites                     |
 
 ## Engineering practices
 

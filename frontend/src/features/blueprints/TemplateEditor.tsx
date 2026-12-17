@@ -13,6 +13,17 @@ import { Label } from "@/shared/components/ui/label";
 import { Textarea } from "@/shared/components/ui/textarea";
 import { validateTemplate, type ReferenceGroup } from "@tetrastar/blueprints";
 
+// Textareas use one code unit for a CRLF pair. The stored text keeps both.
+function storedOffset(value: string, offset: number) {
+  for (
+    let newline = value.indexOf("\r\n");
+    newline !== -1 && newline < offset;
+    newline = value.indexOf("\r\n", newline + 2)
+  )
+    offset++;
+  return offset;
+}
+
 export function TemplateEditor({
   label,
   value,
@@ -32,11 +43,13 @@ export function TemplateEditor({
     const area = field.current;
     if (!area) return;
     const token = "{{" + key + "}}";
-    const start = area.selectionStart;
-    onChange(value.slice(0, start) + token + value.slice(area.selectionEnd));
+    const caret = area.selectionStart + token.length;
+    const start = storedOffset(value, area.selectionStart);
+    const end = storedOffset(value, area.selectionEnd);
+    onChange(value.slice(0, start) + token + value.slice(end));
     requestAnimationFrame(() => {
       area.focus();
-      area.setSelectionRange(start + token.length, start + token.length);
+      area.setSelectionRange(caret, caret);
     });
   }
   return (

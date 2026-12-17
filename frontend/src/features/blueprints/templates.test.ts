@@ -1,6 +1,6 @@
 import React, { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
-import { it, expect, vi } from "vitest";
+import { assert, it, expect, vi } from "vitest";
 import {
   type Graph,
   availableReferences,
@@ -44,11 +44,13 @@ const point = { x: 0, y: 0 };
 it("keeps keys stable and retires the highest issued number even after deletion", () => {
   const a = addNode("Codex", point),
     b = addNode("Codex", point);
+  assert(a && b);
   renameNode(a, "Another name");
   expect(graph().nodes[a]?.referenceKey).toBe("codex_1");
   expect(graph().nodes[b]?.referenceKey).toBe("codex_2");
   deleteElement(b);
   const c = addNode("Codex", point);
+  assert(c);
   expect(graph().nodes[c]?.referenceKey).toBe("codex_3");
 });
 it("exposes only transitive predecessors and preserves draft text across invalidation", () => {
@@ -57,6 +59,7 @@ it("exposes only transitive predecessors and preserves draft text across invalid
     second = addNode("Codex", point),
     end = addNode("Output", point),
     other = addNode("Input", point);
+  assert(input && first && second && end && other);
   saveVariable(input, task);
   saveVariable(input, { ...task, description: "duplicate" });
   saveVariable(input, { ...task, name: "1bad" });

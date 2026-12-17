@@ -23,9 +23,10 @@
     "test:unit": "vitest run --project unit",
     "test:integration": "vitest run --project integration",
     "test:e2e": "npm run build && playwright test",
+    "test:e2e:dev": "playwright test --config playwright.dev.config.ts",
     "test:e2e:ui": "npm run test:e2e -- --ui",
     "check": "npm run format:check && npm run lint && npm run typecheck && npm run check:deps && npm test && npm run build",
-    "verify": "npm run check && playwright test"
+    "verify": "npm run check && playwright test && npm run test:e2e:dev"
   },
   "devDependencies": {
     "@eslint/js": "^10.0.1",

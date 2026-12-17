@@ -93,7 +93,7 @@ function Workspace({
           Math.abs(node.position.y - position.y) < maxHeight + 16,
       )
     );
-    addNode(type, position);
+    if (!addNode(type, position)) return;
     if (
       (position.y - center.y + maxHeight) * flow.getZoom() >
       bounds.height / 2

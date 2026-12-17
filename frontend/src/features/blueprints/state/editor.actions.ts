@@ -42,6 +42,12 @@ export function renameBlueprint(name: string) {
   });
 }
 export function addNode(type: NodeType, position: { x: number; y: number }) {
+  if (editor.getState().issued[type] === Number.MAX_SAFE_INTEGER) {
+    editor.setState({
+      error: `Cannot add another ${type} node. This blueprint has reached its reference key limit for ${type} nodes.`,
+    });
+    return null;
+  }
   const id = crypto.randomUUID();
   editor.setState((state) => {
     const node = createNode(id, type, ++state.issued[type]);

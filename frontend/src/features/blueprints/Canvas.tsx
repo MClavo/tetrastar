@@ -9,13 +9,14 @@ import {
 import { CircleAlert, Scan, Minus, Plus, X } from "lucide-react";
 import { IconButton } from "@/shared/components/ui/icon-button";
 import { Button } from "@/shared/components/ui/button";
+import { showConnectionError, useEditorError, useSelectedId } from "./state";
 import {
-  connect,
-  showConnectionError,
-  useConnectionError,
-  useSelectedId,
-} from "./state";
-import { onEdgesChange, onNodesChange, useFlowGraph } from "./flow";
+  flowId,
+  onConnect,
+  onEdgesChange,
+  onNodesChange,
+  useFlowGraph,
+} from "./flow";
 import { CanvasNode, NodeIcon } from "./Nodes";
 
 const nodeTypes = { blueprint: CanvasNode };
@@ -116,7 +117,7 @@ export function Canvas({
 }) {
   const selected = useSelectedId();
   const graph = useFlowGraph();
-  const error = useConnectionError();
+  const error = useEditorError();
   const empty = !graph.nodes.length;
   const [fitOnOpen] = useState(!empty);
   return (
@@ -132,7 +133,7 @@ export function Canvas({
         if (
           !selected ||
           !(event.target instanceof Element) ||
-          event.target.getAttribute("data-id") !== selected
+          event.target.getAttribute("data-id") !== flowId(selected)
         )
           return;
         event.preventDefault();
@@ -144,7 +145,7 @@ export function Canvas({
       multiSelectionKeyCode={null}
       selectionKeyCode={null}
       minZoom={0.1}
-      onConnect={({ source, target }) => connect(source, target)}
+      onConnect={onConnect}
       onConnectStart={() => showConnectionError(null)}
       onConnectEnd={(...[, state]) => {
         if (state.isValid === false)

@@ -47,13 +47,14 @@ function Library({
 }) {
   const active = useSavedId();
   const pending = usePending();
-  const [items, setItems] = useState<BlueprintMetadata[]>();
+  const [listing, setListing] =
+    useState<Awaited<ReturnType<typeof listDocuments>>>();
   const [error, setError] = useState<string>();
   useEffect(() => {
     let live = true;
     listDocuments()
       .then((data) => {
-        if (live) setItems(data);
+        if (live) setListing(data);
       })
       .catch((reason: unknown) => {
         if (live) setError(message(reason));
@@ -62,6 +63,8 @@ function Library({
       live = false;
     };
   }, []);
+  const items = listing?.items;
+  const unavailable = listing?.unavailable ?? 0;
   return (
     <>
       <DialogHeader>
@@ -71,6 +74,14 @@ function Library({
         </DialogDescription>
       </DialogHeader>
       <div className="-mx-1 max-h-[60vh] min-w-0 overflow-y-auto p-1">
+        {unavailable > 0 && (
+          <p role="status" className="mb-2 text-warning">
+            {unavailable === 1
+              ? "1 blueprint could not be listed."
+              : `${unavailable} blueprints could not be listed.`}{" "}
+            Their metadata is invalid or uses an unsupported version.
+          </p>
+        )}
         {error ? (
           <p role="alert" className="text-warning">
             {error}
@@ -78,7 +89,11 @@ function Library({
         ) : !items ? (
           <p>Loading blueprints…</p>
         ) : !items.length ? (
-          <p>No saved blueprints yet.</p>
+          <p>
+            {unavailable
+              ? "No blueprints available."
+              : "No saved blueprints yet."}
+          </p>
         ) : (
           items.map((item) => {
             const name = item.name.trim() || "Untitled blueprint";

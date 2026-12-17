@@ -21,7 +21,7 @@ export {
   useLayout,
   useSelectedId,
   useSelectedNode,
-  useConnectionError,
+  useEditorError,
 } from "./editor.hooks";
 export {
   saveDocument,
