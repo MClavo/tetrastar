@@ -15,6 +15,7 @@ A local-first visual development environment for reusable AI workflows.
 - [Getting started](#getting-started)
 - [Local blueprint API](#local-blueprint-api)
 - [Local workspace API](#local-workspace-api)
+- [Codex smoke test](#codex-smoke-test)
 - [Architecture](#architecture)
 - [Technology stack](#technology-stack)
 - [Development and verification](#development-and-verification)
@@ -36,7 +37,7 @@ Edit the name in the header and choose **Save** (Ctrl+S or ⌘S). **Blueprints**
 
 Saving is explicit. There is no autosave or draft recovery. Commit variable forms with **Save variable** before saving the blueprint. If another window saves first, your changes stay in the editor. Copy any edits you need before reopening the latest version and discarding local changes. There is no automatic merge or forced overwrite. If the connection drops during the first save, check the library before retrying because the server may already have created the document.
 
-Disconnected nodes are allowed, and connections must form sequential chains without cycles. Execution and Codex integration are still planned. No Codex setup is required.
+Disconnected nodes are allowed, and connections must form sequential chains without cycles. Workflow execution is still planned. Editing requires no Codex setup.
 
 ### Register a local project
 
@@ -128,6 +129,18 @@ Use the revision from the record you edited or confirmed for deletion as `expect
 
 Both APIs restrict Host to localhost or 127.0.0.1, check browser Origin when present, reject cross-site requests and require JSON writes. These checks do not authenticate callers or authorize filesystem access. Local processes can open the system folder chooser, read paths, probe directory availability and change registrations with the server's privileges. Keep the service on loopback in a trusted environment. Access checks depend on OS semantics and may become stale. Registration grants no execution capability.
 
+## Codex smoke test
+
+The [backend Codex integration](docs/adr/0005-codex-app-server.md) is available programmatically. The editor cannot run workflows yet.
+
+**Opt in only if you want to spend Codex quota.** Install Codex on PATH and sign in through the CLI, including with ChatGPT where available. Register a trusted workspace and copy its UUID from `GET /api/workspaces`. From the repository root, use the same `TETRASTAR_DATA_DIR` as the backend.
+
+```sh
+npm run smoke:codex -- <workspace-uuid>
+```
+
+Replace the placeholder with the UUID. The script starts a fresh read-only thread, asks for a fixed reply without tool use, prints event types, checks for `TETRASTAR_OK` and closes the session. Codex may retain the thread. Automated tests use a simulated server and send no real prompts.
+
 ## Architecture
 
 Tetrastar is a feature-oriented modular monolith. The frontend and backend depend on the public API of `@tetrastar/blueprints`. The browser communicates with the backend over HTTP, and the backend owns access to local resources.
@@ -140,6 +153,7 @@ Tetrastar is a feature-oriented modular monolith. The frontend and backend depen
 | [backend/](backend/)                                                   | Fastify composition, health route and static file serving                      |
 | [backend/src/modules/blueprints/](backend/src/modules/blueprints/)     | Blueprint routes, application service and SQLite repository                    |
 | [backend/src/modules/workspaces/](backend/src/modules/workspaces/)     | Workspace routes, application service, directory validation and SQLite storage |
+| [backend/src/modules/codex/](backend/src/modules/codex/)               | Local Codex availability, sessions and execution events                        |
 | [e2e/](e2e/)                                                           | Chromium tests against the built application                                   |
 | [docs/](docs/)                                                         | Architecture decisions and UI design guidance                                  |
 | [.agents/skills/](.agents/skills/)                                     | Project-specific workflows for coding agents                                   |

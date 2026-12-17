@@ -5,6 +5,7 @@ import {
   blueprintService,
   sqliteBlueprintRepository,
 } from "../modules/blueprints/index.ts";
+import { codexService } from "../modules/codex/index.ts";
 import {
   chooseNativeDirectory,
   resolveDirectory,
@@ -18,6 +19,7 @@ import { openDatabase } from "../shared/sqlite/index.ts";
 export function buildApp(
   databasePath = ":memory:",
   chooseDirectory = chooseNativeDirectory,
+  codexOptions?: Parameters<typeof codexService>[1],
 ) {
   const app = Fastify();
   const database = openDatabase(databasePath, [
@@ -29,6 +31,10 @@ export function buildApp(
     const workspaces = workspaceService(
       sqliteWorkspaceRepository(database),
       resolveDirectory,
+    );
+    const codex = codexService(
+      workspaces.resolveExecutionContext,
+      codexOptions,
     );
     app.get("/api/health", () => ({ status: "ok" }));
     const registeredApp = app
@@ -52,7 +58,8 @@ export function buildApp(
         { workspaces },
       );
     app.addHook("onClose", () => Promise.resolve(database.close()));
-    return registeredApp;
+    app.addHook("onClose", () => codex.close());
+    return Object.assign(registeredApp, { codex });
   } catch (error) {
     database.close();
     throw error;

@@ -1,0 +1,70 @@
+{
+  "initialize": {
+    "userAgent": "tetrastar/0.177.4 (Fedora 44.0.0; x86_64) unknown (tetrastar; 1.0.0)",
+    "codexHome": "/fixture/workspace",
+    "platformFamily": "unix",
+    "platformOs": "linux"
+  },
+  "threadStart": {
+    "thread": {
+      "id": "00000000-0000-7000-8000-000000000001",
+      "environments": [
+        {
+          "environmentId": "local",
+          "cwd": "/fixture/workspace",
+          "runtimeWorkspaceRoots": ["/fixture/workspace"]
+        }
+      ],
+      "extra": null,
+      "sessionId": "00000000-0000-7000-8000-000000000001",
+      "forkedFromId": null,
+      "attachedToThreadId": null,
+      "parentThreadId": null,
+      "preview": "",
+      "ephemeral": false,
+      "section": null,
+      "sectionEnteredAt": null,
+      "projectId": null,
+      "historyMode": "paginated",
+      "modelProvider": "openai",
+      "model": "gpt-6.3-astra",
+      "reasoningEffort": null,
+      "createdAt": 0,
+      "updatedAt": 0,
+      "recencyAt": 0,
+      "status": {
+        "type": "idle"
+      },
+      "path": "/fixture/workspace/sessions/rollout.jsonl",
+      "cwd": "/fixture/workspace",
+      "cliVersion": "0.177.4",
+      "originator": "tetrastar",
+      "source": "vscode",
+      "canAcceptDirectInput": true,
+      "threadSource": null,
+      "agentNickname": null,
+      "agentRole": null,
+      "gitInfo": null,
+      "name": null,
+      "daybreakEnabled": null,
+      "daybreakProgramPropagationEnrolled": false,
+      "turns": []
+    },
+    "model": "gpt-6.3-astra",
+    "modelProvider": "openai",
+    "serviceTier": null,
+    "disabledPluginIds": [],
+    "cwd": "/fixture/workspace",
+    "runtimeWorkspaceRoots": ["/fixture/workspace"],
+    "instructionSources": [],
+    "approvalPolicy": "never",
+    "approvalsReviewer": "user",
+    "sandbox": {
+      "type": "readOnly",
+      "networkAccess": false
+    },
+    "activePermissionProfile": null,
+    "reasoningEffort": null,
+    "multiAgentMode": "explicitRequestOnly"
+  }
+}
