@@ -1,9 +1,11 @@
+import { Buffer } from "node:buffer";
 import {
   mkdirSync,
   mkdtempSync,
   readFileSync,
   realpathSync,
   rmSync,
+  statSync,
   symlinkSync,
   writeFileSync,
 } from "node:fs";
@@ -148,6 +150,36 @@ test("rejects malformed, forged and unusable input before storing anything", asy
   }
   expect((await app.inject(url)).json()).toEqual([]);
 });
+
+test.skipIf(process.platform === "win32")(
+  "rejects a symlink whose target would decode to another directory's name",
+  async ({ skip }) => {
+    const rawPath = Buffer.concat([
+      Buffer.from(join(directory, "target-")),
+      Buffer.from([0xff]),
+    ]);
+    const decodedPath = rawPath.toString("utf8");
+    const alias = join(directory, "alias");
+    try {
+      mkdirSync(rawPath);
+      symlinkSync(rawPath, alias, "dir");
+    } catch (error) {
+      if (error instanceof Error && "code" in error && error.code === "EILSEQ")
+        skip("Filesystem requires UTF-8 paths");
+      throw error;
+    }
+    mkdirSync(decodedPath);
+    expect(statSync(alias, { bigint: true }).ino).not.toBe(
+      statSync(decodedPath, { bigint: true }).ino,
+    );
+
+    const response = await post(alias);
+    expect(response.statusCode).toBe(400);
+    expect(response.json()).toMatchObject({ code: "invalid_path" });
+    expect((await app.inject(url)).json()).toEqual([]);
+    expect((await create(decodedPath)).rootPath).toBe(decodedPath);
+  },
+);
 
 test("returns only a validated folder from the system chooser and handles cancellation", async () => {
   const choose = () =>

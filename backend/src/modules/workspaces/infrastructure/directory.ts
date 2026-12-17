@@ -1,3 +1,4 @@
+import { isUtf8 } from "node:buffer";
 import { access, constants, realpath, stat } from "node:fs/promises";
 import { isAbsolute } from "node:path";
 import { DirectoryError } from "../application/workspaces.ts";
@@ -13,7 +14,13 @@ export async function resolveDirectory(path: string): Promise<string> {
     throw new DirectoryError("invalid_path");
 
   try {
-    const root = await realpath(path);
+    const canonical =
+      process.platform === "win32"
+        ? await realpath(path)
+        : await realpath(path, { encoding: "buffer" });
+    if (typeof canonical !== "string" && !isUtf8(canonical))
+      throw new DirectoryError("invalid_path");
+    const root = canonical.toString();
     if (!(await stat(root)).isDirectory())
       throw new DirectoryError("not_directory");
     await access(root, constants.R_OK | constants.X_OK);
