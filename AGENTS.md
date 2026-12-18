@@ -33,12 +33,43 @@ Never weaken quality gates or invoke the live Codex smoke test unless explicitly
 
 ## Exploration and execution efficiency
 
-- Treat supplied findings, file locations and implementation guidance as the starting point. Validate them locally rather than rediscovering the problem.
-- Start with the affected symbols, their immediate contracts and relevant tests. Expand inspection only to resolve a concrete uncertainty or assess a material risk.
+### Incremental exploration
+
+Treat supplied findings, file locations, constraints and implementation guidance as the starting point. Validate them locally rather than rediscovering the problem.
+
+Choose the initial exploration depth according to scope, uncertainty and risk:
+
+- **Level 0 — Local:** Inspect affected symbols, their implementation, immediate contracts and relevant tests. Use for localized defects and routine changes.
+- **Level 1 — Flow:** Trace relevant callers, dependencies, state ownership, side effects and failure paths. Use for changes spanning multiple components.
+- **Level 2 — Architectural:** Inspect affected module boundaries, public contracts, applicable ADRs, invariants and meaningful design alternatives. Use for structural changes or material architectural uncertainty.
+
+Expand exploration only to resolve a specific unanswered question or material risk. Do not advance through every level by default.
+
+Begin implementation once the affected behavior, relevant constraints and regression strategy are understood. Resolve remaining local questions during implementation.
+
+### Read and tool efficiency
+
+- Identify the evidence needed for the current decision before reading files.
+- Group independent searches, file reads and inspections into the same tool-call round whenever their inputs are already known.
+- Do not serialize independent reads across separate reasoning turns.
+- Use sequential reads only when a previous result determines what must be inspected next.
 - Prefer symbol searches and focused line ranges. Read complete files only when their overall structure is relevant.
-- Consult documentation and ADRs only when their decisions constrain the requested change. Read relevant sections rather than entire documents by default.
-- Begin implementation once the affected behavior, constraints and regression strategy are understood. Resolve remaining local questions during implementation.
-- Do not explore unrelated modules, enumerate the repository or load additional skills speculatively.
-- Batch independent reads, reuse previously inspected context and limit command output to relevant evidence.
-- Avoid redundant checks, repeated inspection and unnecessary process polling.
+- Limit command output to evidence relevant to the current decision.
+- Consult only documentation sections and ADRs that constrain the change.
+- Do not enumerate unrelated modules or load additional skills speculatively.
+
+### Evidence reuse
+
+- Reuse previously inspected files, located symbols, confirmed findings, architectural decisions and verification results throughout the task.
+- Do not repeat searches or reread unchanged content solely to reconstruct evidence already established.
+- Treat findings supplied by the user or another agent as investigation inputs. Validate their critical claims locally without repeating the full investigation.
+- After modifying files, reassess only evidence affected by those changes.
+- Reinspect established evidence only when it is incomplete, contradictory, outdated or necessary to resolve a new material uncertainty.
+- Preserve confirmed findings, relevant file locations, constraints, decisions, verification results and pending questions during context compaction.
+
+### Execution and stopping criteria
+
+- Batch related corrections before repeating a relevant check.
+- Avoid redundant verification, unchanged output inspection and unnecessary process polling.
+- Do not impose arbitrary limits on files, tool calls or investigation depth when additional evidence is necessary for correctness.
 - Stop once the requested outcome is achieved and required verification is completed or delegated.
