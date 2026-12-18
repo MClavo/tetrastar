@@ -28,3 +28,23 @@ Run commands from the root with Node 24.12+ and dependencies installed via `npm 
 - `npm run check` runs static checks, both test suites and the build. `npm run verify` adds Chromium end-to-end tests.
 
 Run checks appropriate to the change. Verify changed behavior directly using [verify-tetrastar](.agents/skills/verify-tetrastar/SKILL.md). Report observed results, failures and skipped checks with reasons.
+
+## Execution efficiency
+
+- Batch independent read-only operations when practical.
+- Avoid frequent polling of running processes. Use the longest practical waiting interval (30–60 seconds when supported).
+- Limit command output to relevant diagnostics. Do not repeatedly inspect unchanged logs or files.
+- Run targeted checks during implementation and broader checks after completing the change.
+- Do not repeat checks already covered by a successful aggregate command.
+- Never invoke the live Codex smoke test unless explicitly requested.
+
+## Automated verification
+
+Final verification is delegated to the Codex Stop hook.
+
+- Complete the requested implementation before final verification.
+- Do not run aggregate verification commands manually.
+- Run targeted tests during implementation only when necessary to resolve uncertainty.
+- If the Stop hook reports failures, fix related issues together and allow the hook to verify the changes again.
+- Never bypass, modify or weaken the verification hook to make a task pass.
+- Never invoke the live Codex smoke test unless explicitly requested.

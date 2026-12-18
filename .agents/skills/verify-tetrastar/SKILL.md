@@ -1,33 +1,107 @@
 ---
 name: verify-tetrastar
-description: Verify Tetrastar changes with repository quality gates, Vitest and Chromium. Use for runtime acceptance checks, visual inspection, failure diagnosis and evidence collection.
+description: Verify Tetrastar changes with repository quality gates, Vitest and Playwright. Use for runtime acceptance, visual inspection, failure diagnosis and regression testing.
 ---
 
 Work from the repository root with Node 24.12+ and installed lockfile dependencies.
 
+## Verification scope
+
+Select verification according to the affected behavior:
+
+- Documentation-only changes: formatting and relevant documentation checks.
+- Isolated domain or state changes: targeted unit tests.
+- API or persistence changes: targeted integration tests.
+- UI behavior changes: targeted Playwright scenarios.
+- Visual changes: interactive inspection with Playwright CLI.
+- Cross-cutting changes: delegate the complete verification gate to the Stop hook.
+
+CI runs the complete verification gate on every push and pull request. Never weaken or remove existing quality gates.
+
+## Execution efficiency
+
+- Run targeted checks during implementation and broader checks after completing the change.
+- Avoid repeating checks already covered by successful commands.
+- Batch independent operations when practical.
+- Avoid frequent process polling. Use longer waiting intervals (30–60 seconds when supported).
+- Keep command output focused on relevant diagnostics.
+- Inspect screenshots, traces and large logs only when necessary.
+- Never run the live Codex smoke test unless explicitly requested.
+
 ## Static checks and Vitest
 
-- Run `npm run format:check`, `npm run lint`, `npm run typecheck` or `npm run check:deps` for individual static checks.
-- For isolated logic or state operations, run `npm run test:unit` (`*.test.ts[x]`). Integration files are excluded.
-- For API, module or infrastructure boundaries, run `npm run test:integration` (`*.integration.test.ts[x]`). For Fastify routes, use a fresh app, injection and teardown as in `backend/test/health.integration.test.ts`.
-- `npm run check` covers formatting, lint, types, architecture, both Vitest projects and the build. Use `npm run verify` for the complete gate including Chromium. Avoid repeating checks that are already included.
-- For runtime changes, reproduce the affected behavior and assert the requested outcome. Static checks alone are insufficient. The startup smoke test covers only initial connectivity.
+- Use `npm run format:check`, `npm run lint`, `npm run typecheck` or `npm run check:deps` for individual static checks.
+- Use `npm run test:unit` for isolated logic and state operations.
+- Use `npm run test:integration` for API, persistence and infrastructure boundaries. Follow the existing Fastify injection and teardown patterns.
+- Pass relevant file paths or test filters for targeted feedback.
+- `npm run check` covers static checks, Vitest and the build. `npm run verify` adds Chromium end-to-end tests. Both aggregate commands are covered by the Stop hook and should not be run manually when the hook is active.
 
-## End-to-end tests against the production build
+For runtime changes, reproduce the affected behavior and assert the requested outcome. Static checks alone are insufficient.
 
-1. Install Chromium if missing with `npx playwright install --only-shell chromium` for headless runs. Use `npx playwright install chromium` for headed inspection.
-2. Run `npm run test:e2e` to build and launch the isolated Fastify application at `http://127.0.0.1:5174`. Set `E2E_PORT` in the shell to change ports. Never reuse or stop a developer server. With a display, use `npm run test:e2e:ui` to inspect actions, DOM snapshots, console and network. Restart after source edits to rebuild.
-3. For task-specific checks, add or adapt a Playwright spec in `e2e/`. Run `npm run test:e2e -- e2e/smoke.spec.ts --trace on` with the relevant filename. Use the fresh page fixture, register error listeners before navigation as in the smoke test, interact by role or label and await visible outcomes. Check console errors, uncaught exceptions, failed requests and HTTP error responses. Limit expected exceptions to the exact scenario.
-4. For visual changes, inspect the rendered page at relevant sizes whenever possible. In headless mode capture and open a screenshot using `await page.screenshot({ path: test.info().outputPath("view.png") })`. Keep useful regression tests and remove temporary probes.
+## Interactive browser verification
+
+Prefer `playwright-cli` over browser MCP tools or temporary scripts for exploratory testing and visual inspection.
+
+Use an isolated application server and a unique named browser session:
+
+```sh
+playwright-cli -s=tetrastar-verify open http://127.0.0.1:5174
+playwright-cli -s=tetrastar-verify snapshot
+playwright-cli -s=tetrastar-verify screenshot
+playwright-cli -s=tetrastar-verify close
+```
+
+- Use snapshot references to interact with controls.
+- Prefer accessibility snapshots for structural and behavioral checks.
+- Capture and open screenshots with the agent's image viewer when visual validation is required.
+- Inspect console messages and network requests only when relevant.
+- Reuse the browser session throughout the verification.
+- Use `playwright-cli --help` for additional commands.
+- If the CLI is unavailable, fall back to the existing Playwright Test infrastructure.
+
+Never attach to or close the user's browser sessions.
+
+## End-to-end regression tests
+
+Use Playwright Test for reproducible behavioral assertions and regression coverage.
+
+- Install Chromium if missing with `npx playwright install --only-shell chromium`.
+- `npm run test:e2e` builds and tests the isolated production application.
+- Run targeted scenarios with `npm run test:e2e -- e2e/<spec>.spec.ts`.
+- Use `E2E_PORT` to avoid port conflicts.
+- Follow existing fixtures, accessible selectors and error-listener patterns.
+- Check visible outcomes, uncaught exceptions, failed requests and unexpected HTTP errors.
+- Enable additional tracing only when needed to diagnose failures.
+
+Keep useful regression tests and remove temporary probes.
 
 ## Development-only UI playground
 
-Vite excludes the playground from production. Playwright UI mode still tests the build. For shared components, open `http://127.0.0.1:5173/?ui` on your own Vite server, substituting the actual `FRONTEND_PORT`. Reuse a server you started for this task. Otherwise run `npm run dev -w frontend` alone. If the port is occupied, choose a free one, for example `FRONTEND_PORT=5183 npm run dev -w frontend`. Leave developer sessions untouched.
+Vite excludes the playground from production.
 
-Confirm the “UI playground” heading, exercise the affected controls and compare their appearance and keyboard behavior with `docs/design.md`. Stop any server you started when finished.
+Start an isolated frontend server with `npm run dev -w frontend`. Use a free `FRONTEND_PORT` if necessary.
+
+Open `http://127.0.0.1:5173/?ui` with Playwright CLI, substituting the actual port. Confirm the playground heading, exercise affected controls and compare visual and keyboard behavior with `docs/design.md`.
 
 ## Diagnose and report
 
-Inspect `test-results/` and `npx playwright show-report playwright-report`. Open a trace with `npx playwright show-trace <trace.zip>`. Preserve needed evidence before rerunning. Separate missing binaries, blocked ports or sandbox failures from application errors using server logs and trace details.
+Inspect relevant failure output before opening reports, screenshots or traces. Preserve useful evidence before rerunning.
 
-Close UI and trace viewers and stop only your own commands. Playwright tears down its browser contexts and server. Report checks passed, failed, retried or skipped, observed outcomes, evidence paths and remaining limitations. Explicitly flag unavailable browser or visual inspection.
+Distinguish application defects from missing dependencies, blocked ports and sandbox failures.
+
+Close only browser sessions and servers started for the current task.
+
+Report checks passed, failed or skipped, observed outcomes, relevant evidence paths and remaining limitations. Explicitly flag unavailable browser or visual inspection.
+
+## Automated final verification
+
+The Codex Stop hook owns final verification and runs `npm run verify` without model intervention.
+
+- Complete a coherent implementation before triggering verification.
+- Run targeted tests during implementation only when necessary to resolve uncertainty.
+- Do not manually run aggregate verification commands while the hook is active.
+- If the hook reports failures, fix related issues together and allow the hook to verify the changes again.
+- Do not poll, duplicate or manually invoke the hook.
+- Never bypass, modify or weaken the hook or quality gates to make a task pass.
+- If the hook is unavailable, perform the appropriate verification manually.
+- Do not claim verification succeeded unless confirmed by actual results.
