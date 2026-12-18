@@ -4,6 +4,7 @@ description: Design non-trivial Tetrastar changes to module boundaries, state ow
 ---
 
 # Design the change
+Scale design depth to the scope, uncertainty and risk of the change. Skip steps that do not affect the decision. For an already diagnosed defect with a clear correction, validate the proposed approach instead of repeating a full architectural investigation. Keep the proposal concise and implementation-oriented.
 
 1. Trace the relevant path through callers, owners and tests. Read applicable decisions in `docs/adr/` and find an existing pattern that could support the change.
 2. State the required behavior, constraints and invariants. Separate confirmed requirements from assumptions and decisions the ADRs leave open.

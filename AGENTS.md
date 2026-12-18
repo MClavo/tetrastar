@@ -21,31 +21,22 @@ Prefer types, APIs, automated restrictions and regression tests over additional 
 
 ## Development and verification
 
-Run commands from the root with Node 24.12+ and dependencies installed via `npm ci`.
+Run commands from the repository root with Node 24.12+ and lockfile dependencies installed.
 
-- `npm run dev` starts both application servers. Use `npm run build` then `npm start` to serve the built application.
-- Use `npm run test:unit` or `npm run test:integration` for focused feedback.
-- `npm run check` runs static checks, both test suites and the build. `npm run verify` adds Chromium end-to-end tests.
+Use `verify-tetrastar` for verification procedures and runtime acceptance.
 
-Run checks appropriate to the change. Verify changed behavior directly using [verify-tetrastar](.agents/skills/verify-tetrastar/SKILL.md). Report observed results, failures and skipped checks with reasons.
+The Codex Stop hook owns final aggregate verification. Run only targeted checks necessary during implementation. Never manually duplicate the aggregate gate while the hook is active.
+
+Never weaken quality gates or invoke the live Codex smoke test unless explicitly requested.
 
 ## Execution efficiency
 
+- Keep investigation proportional to scope, risk and uncertainty.
+- Start from the provided findings, file locations and existing evidence.
+- Prefer symbol searches and focused line ranges over complete file reads.
 - Batch independent read-only operations when practical.
-- Avoid frequent polling of running processes. Use the longest practical waiting interval (30–60 seconds when supported).
-- Limit command output to relevant diagnostics. Do not repeatedly inspect unchanged logs or files.
-- Run targeted checks during implementation and broader checks after completing the change.
-- Do not repeat checks already covered by a successful aggregate command.
-- Never invoke the live Codex smoke test unless explicitly requested.
-
-## Automated verification
-
-The Codex Stop hook automatically runs `npm run verify` when relevant files have changed.
-
-- Complete the requested implementation before final verification.
-- Do not manually run aggregate verification commands (`npm run check`, `npm run verify`).
-- Run targeted tests during implementation only when necessary to validate correctness or resolve uncertainty.
-- If the Stop hook reports failures, fix related issues together and let the hook verify the changes again.
-- Never bypass, modify, or weaken the verification hook to make a task pass.
-- Never invoke the live Codex smoke test unless explicitly requested.
-- Report verification failures or incomplete verification accurately.
+- Avoid redundant investigation, checks and process polling.
+- Limit tool output to relevant diagnostics.
+- Reuse existing patterns and fixtures.
+- Keep progress updates and final summaries concise.
+- Stop once the requested outcome is achieved and required verification is delegated or completed.
