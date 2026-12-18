@@ -7,8 +7,10 @@ export {
 } from "./blueprint.ts";
 export {
   availableReferences,
+  nodeReferences,
   parseTemplate,
   validateTemplate,
+  validateTemplateWithReferences,
   resolveTemplate,
   variableError,
   type ReferenceGroup,

@@ -1,7 +1,7 @@
 import {
-  availableReferences,
+  nodeReferences,
   parseDefinition,
-  validateTemplate,
+  validateTemplateWithReferences,
   type BlueprintNode,
   type Variable,
 } from "@tetrastar/blueprints";
@@ -62,26 +62,20 @@ export function buildExecutionPlan(definition: unknown): PlanningResult {
   const next = new Map(
     graph.links.map(({ source, target }) => [source, target]),
   );
-  const steps: PlannedCodex[] = [];
+  const steps: Extract<BlueprintNode, { type: "Codex" }>[] = [];
   let id = next.get(input.id);
   // Structural validation guarantees one successor at most and no cycles.
   while (id !== undefined && id !== output.id) {
     const node = graph.nodes[id];
     if (node?.type !== "Codex") return notReady({ code: "incomplete_chain" });
-    steps.push(
-      Object.freeze({
-        id: node.id,
-        referenceKey: node.referenceKey,
-        type: node.type,
-        prompt: node.prompt,
-      }),
-    );
+    steps.push(node);
     id = next.get(id);
   }
   if (id !== output.id) return notReady({ code: "incomplete_chain" });
   if (steps.length + 2 !== nodes.length)
     return notReady({ code: "disconnected_nodes" });
 
+  const available = new Set(nodeReferences(input));
   for (const node of [...steps, output]) {
     const template = node.type === "Codex" ? node.prompt : node.template;
     if (template.trim() === "") {
@@ -89,14 +83,15 @@ export function buildExecutionPlan(definition: unknown): PlanningResult {
         code: node.type === "Codex" ? "blank_prompt" : "blank_template",
         nodeId: node.id,
       });
-      continue;
+    } else {
+      for (const message of validateTemplateWithReferences(
+        template,
+        available,
+      )) {
+        issues.push({ code: "invalid_reference", nodeId: node.id, message });
+      }
     }
-    for (const message of validateTemplate(
-      template,
-      availableReferences(graph, node.id),
-    )) {
-      issues.push({ code: "invalid_reference", nodeId: node.id, message });
-    }
+    for (const reference of nodeReferences(node)) available.add(reference);
   }
   if (issues.length) return notReady(...issues);
 
@@ -109,7 +104,9 @@ export function buildExecutionPlan(definition: unknown): PlanningResult {
         input.variables.map((variable) => Object.freeze({ ...variable })),
       ),
     }),
-    ...steps,
+    ...steps.map(({ id, referenceKey, type, prompt }) =>
+      Object.freeze({ id, referenceKey, type, prompt }),
+    ),
     Object.freeze({
       id: output.id,
       referenceKey: output.referenceKey,

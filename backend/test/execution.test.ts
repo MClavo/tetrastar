@@ -186,9 +186,38 @@ describe("execution planning", () => {
     expect(Object.keys(plan)).toEqual(["nodes"]);
   });
 
+  it("plans a long chain of literal prompts with references at the end", () => {
+    const draft = direct([{ name: "task", description: "", required: true }]);
+    const stepCount = 512;
+    const indices = Array.from({ length: stepCount }).keys();
+    const steps = Array.from(indices, (index) => ({
+      ...createNode(`step_${index + 1}`, "Codex", index + 1),
+      prompt: "Literal prompt",
+    }));
+    draft.nodes.out.template = `{{input_1.task}} {{codex_1.output}} {{codex_${stepCount}.output}}`;
+    const orderedNodes = [draft.nodes.in, ...steps, draft.nodes.out];
+    const ids = orderedNodes.map(({ id }) => id);
+    const plan = planFor({
+      nodes: Object.fromEntries(orderedNodes.map((node) => [node.id, node])),
+      links: ids.slice(1).map((target, index) => ({
+        id: `link_${index + 1}`,
+        source: ids[index],
+        target,
+      })),
+      positions: Object.fromEntries(ids.map((id) => [id, { x: 0, y: 0 }])),
+      issued: { ...draft.issued, Codex: stepCount },
+    });
+
+    expect(plan.nodes.map(({ id }) => id)).toEqual(ids);
+    expect(plan.nodes.at(-1)).toMatchObject({
+      template: draft.nodes.out.template,
+    });
+  });
+
   it("rejects blank content in execution order", () => {
     const draft = chain();
     draft.nodes.first.prompt = " \t";
+    draft.nodes.second.prompt += " {{codex_2.output}}";
     draft.nodes.out.template = "";
     expect(buildExecutionPlan(draft)).toEqual({
       ok: false,
@@ -196,6 +225,11 @@ describe("execution planning", () => {
         code: "not_ready",
         issues: [
           { code: "blank_prompt", nodeId: "first" },
+          {
+            code: "invalid_reference",
+            nodeId: "second",
+            message: "Unresolved reference: {{codex_2.output}}",
+          },
           { code: "blank_template", nodeId: "out" },
         ],
       },

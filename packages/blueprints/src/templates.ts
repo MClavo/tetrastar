@@ -1,5 +1,5 @@
 import { predecessors, type Graph } from "./blueprint.ts";
-import { identifier, type Variable } from "./model.ts";
+import { identifier, type BlueprintNode, type Variable } from "./model.ts";
 
 export function variableError(
   variables: readonly Variable[],
@@ -15,6 +15,17 @@ export function variableError(
 
 export type ReferenceGroup = { id: string; references: string[] };
 
+export function nodeReferences(node: BlueprintNode): string[] {
+  switch (node.type) {
+    case "Input":
+      return node.variables.map(({ name }) => node.referenceKey + "." + name);
+    case "Codex":
+      return [node.referenceKey + ".output"];
+    case "Output":
+      return [];
+  }
+}
+
 export function availableReferences({ nodes, links }: Graph, id: string) {
   const previous = new Map(links.map((link) => [link.target, link.source]));
   const groups: ReferenceGroup[] = [];
@@ -23,17 +34,8 @@ export function availableReferences({ nodes, links }: Graph, id: string) {
     if (!Object.hasOwn(nodes, parent)) break;
     const node = nodes[parent];
     if (!node) break;
-    const names =
-      node.type === "Input"
-        ? node.variables.map((v) => v.name)
-        : node.type === "Codex"
-          ? ["output"]
-          : [];
-    if (names.length)
-      groups.push({
-        id: parent,
-        references: names.map((name) => node.referenceKey + "." + name),
-      });
+    const references = nodeReferences(node);
+    if (references.length) groups.push({ id: parent, references });
   }
   return groups.reverse();
 }
@@ -70,7 +72,16 @@ export function validateTemplate(
   template: string,
   groups: readonly ReferenceGroup[],
 ) {
-  const available = new Set(groups.flatMap((group) => group.references));
+  return validateTemplateWithReferences(
+    template,
+    new Set(groups.flatMap((group) => group.references)),
+  );
+}
+
+export function validateTemplateWithReferences(
+  template: string,
+  available: ReadonlySet<string>,
+) {
   const errors = new Set<string>();
   for (const part of parseTemplate(template)) {
     if (part.kind === "malformed")
