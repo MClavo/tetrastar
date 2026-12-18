@@ -12,5 +12,8 @@ Keep the review proportional to risk and scope. Leave files unchanged unless edi
 3. Check for unrelated changes, duplication, dead code, speculative functionality and unnecessary abstractions. Flag concrete costs or risks. Leave out personal style preferences.
 4. Ask whether tests would catch the regression and cover important failures. For UI changes, compare with `docs/design.md` and check accessible names, keyboard interaction and focus. Use `verify-tetrastar` for targeted runtime evidence when needed.
 5. Validate suspected defects against a concrete scenario. Distinguish unresolved questions from supported findings.
+6. Inspect the implementation diff before reading complete files.
+7. Prefer focused line ranges and symbol searches over large file dumps.
+8. Preserve confirmed findings during context compaction to avoid rediscovering them.
 
 Lead with findings ordered by severity. Give each a file and line, trigger, issue, impact and suggested correction. If none are substantiated, say so. Report only checks actually run and identify remaining coverage gaps.
