@@ -99,6 +99,8 @@ Open `http://127.0.0.1:5173/?ui` with Playwright CLI, substituting the actual po
 
 - Inspect relevant failure output before opening reports, screenshots or traces.
 - Distinguish application defects from missing dependencies, blocked ports and sandbox failures.
+- If an unexpected failure appears unrelated to the requested changes, reproduce the smallest failing check against the unchanged baseline before extensive debugging.
+- Report confirmed pre-existing failures without investigating or fixing them further unless they block the requested outcome or require resolution under the verification policy.
 - Batch related corrections before rerunning a check.
 - Avoid frequent process polling and repeated inspection of unchanged output.
 - Close only browser sessions and servers started for the current task.
