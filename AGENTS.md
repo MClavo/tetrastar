@@ -40,11 +40,12 @@ Run checks appropriate to the change. Verify changed behavior directly using [ve
 
 ## Automated verification
 
-Final verification is delegated to the Codex Stop hook.
+The Codex Stop hook automatically runs `npm run verify` when relevant files have changed.
 
 - Complete the requested implementation before final verification.
-- Do not run aggregate verification commands manually.
-- Run targeted tests during implementation only when necessary to resolve uncertainty.
-- If the Stop hook reports failures, fix related issues together and allow the hook to verify the changes again.
-- Never bypass, modify or weaken the verification hook to make a task pass.
+- Do not manually run aggregate verification commands (`npm run check`, `npm run verify`).
+- Run targeted tests during implementation only when necessary to validate correctness or resolve uncertainty.
+- If the Stop hook reports failures, fix related issues together and let the hook verify the changes again.
+- Never bypass, modify, or weaken the verification hook to make a task pass.
 - Never invoke the live Codex smoke test unless explicitly requested.
+- Report verification failures or incomplete verification accurately.

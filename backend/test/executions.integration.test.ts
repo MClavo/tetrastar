@@ -1,4 +1,11 @@
-import { mkdtemp, realpath, rm, rmdir, writeFile } from "node:fs/promises";
+import {
+  access,
+  mkdtemp,
+  realpath,
+  rm,
+  rmdir,
+  writeFile,
+} from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { createNode, schemaVersion } from "@tetrastar/blueprints";
@@ -29,7 +36,7 @@ afterEach(async () => {
   }
 });
 
-function draft(prompt?: string) {
+function draft(...prompts: string[]) {
   const input = {
     ...createNode("input", "Input", 1),
     variables: [
@@ -44,14 +51,22 @@ function draft(prompt?: string) {
   const output = {
     ...createNode("output", "Output", 1),
     template:
-      prompt === undefined
+      prompts.length === 0
         ? "Final {{input_1.task}}"
         : "Final {{codex_1.output}}",
   };
-  const nodes =
-    prompt === undefined
-      ? [input, output]
-      : [input, { ...createNode("codex", "Codex", 1), prompt }, output];
+  const nodes = [
+    input,
+    ...prompts.map((prompt, index) => ({
+      ...createNode(
+        index === 0 ? "codex" : "codex-" + (index + 1),
+        "Codex",
+        index + 1,
+      ),
+      prompt,
+    })),
+    output,
+  ];
   return {
     name: "Execution blueprint",
     schemaVersion,
@@ -60,7 +75,7 @@ function draft(prompt?: string) {
       positions: Object.fromEntries(
         nodes.map(({ id }) => [id, { x: 0, y: 0 }]),
       ),
-      issued: { Input: 1, Output: 1, Codex: 1 },
+      issued: { Input: 1, Output: 1, Codex: Math.max(1, prompts.length) },
       links: nodes.slice(1).map(({ id }, index) => ({
         id: "link-" + id,
         source: nodes[index]?.id,
@@ -250,6 +265,68 @@ test("reports a Codex failure and skips downstream work", async () => {
         { status: "skipped" },
       ],
     });
+});
+
+test("cancels execution before draining an outstanding HTTP request", async () => {
+  const requestEntered = Promise.withResolvers<void>();
+  const releaseRequest = Promise.withResolvers<void>();
+  app.addHook("preHandler", async (request) => {
+    if (request.method === "GET" && request.url === "/api/workspaces") {
+      requestEntered.resolve();
+      await releaseRequest.promise;
+    }
+  });
+  const request = await setup(draft("First turn", "Second turn"));
+  const { id } = accepted.parse((await start(request)).json());
+  await expect
+    .poll(() =>
+      access(join(directory, "execution-turn")).then(
+        () => true,
+        () => app.execution.get(id),
+      ),
+    )
+    .toBe(true);
+
+  const address = await app.listen({ host: "127.0.0.1", port: 0 });
+  const response = fetch(address + "/api/workspaces", {
+    headers: { connection: "close" },
+    signal: AbortSignal.timeout(4000),
+  });
+  let closing: Promise<void> | undefined;
+  try {
+    await Promise.race([
+      requestEntered.promise,
+      response.then(({ status }) => {
+        throw new Error(
+          "Workspace request finished before its gate: " + status,
+        );
+      }),
+    ]);
+    closing = app.close();
+    await expect
+      .poll(() => app.execution.get(id))
+      .toMatchObject({
+        status: "cancelled",
+        nodes: [
+          { status: "completed" },
+          { status: "cancelled" },
+          { status: "skipped" },
+          { status: "skipped" },
+        ],
+      });
+    expect(
+      await app.execution.start({
+        ...request,
+        definition: draft().definition,
+      }),
+    ).toMatchObject({ ok: false, failure: { code: "execution_closed" } });
+  } finally {
+    releaseRequest.resolve();
+    await closing;
+  }
+  const drained = await response;
+  expect(drained.status).toBe(200);
+  expect(await drained.json()).toMatchObject([{ id: request.workspaceId }]);
 });
 
 test("retains twenty completed executions and isolates app instances", async () => {

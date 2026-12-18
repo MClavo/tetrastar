@@ -70,13 +70,17 @@ export function buildApp(
         executionRoutes(scope, blueprints, execution);
         done();
       });
-    app.addHook("onClose", async () => {
-      const results = await Promise.allSettled([
+    let executionShutdown: Promise<PromiseSettledResult<void>[]> | undefined;
+    app.addHook("preClose", () => {
+      executionShutdown = Promise.allSettled([
         execution.close(),
         codex.close(),
       ]);
+    });
+    app.addHook("onClose", async () => {
+      const results = await executionShutdown;
       database.close();
-      for (const result of results) {
+      for (const result of results ?? []) {
         if (result.status === "rejected") throw result.reason;
       }
     });
