@@ -164,7 +164,7 @@ type RunControlsProps = {
   blueprintName: string;
   variables: readonly Variable[];
   nodeNames: ReadonlyMap<string, string>;
-  workspace?: (Version & { name: string }) | undefined;
+  workspace?: (Version & { name: string; rootPath: string }) | undefined;
   readRunnableBlueprint: () => Version | null;
   saveDocument: () => Promise<boolean>;
 };
@@ -251,9 +251,14 @@ function RunForm({
         </DialogDescription>
       </DialogHeader>
       {workspace ? (
-        <p className="wrap-anywhere">
-          <span className="font-medium">Workspace</span> · {workspace.name}
-        </p>
+        <div className="grid gap-1 wrap-anywhere">
+          <p>
+            <span className="font-medium">Workspace</span> · {workspace.name}
+          </p>
+          <p className="font-mono text-xs text-muted-foreground">
+            {workspace.rootPath}
+          </p>
+        </div>
       ) : (
         <p className="text-warning">
           Select an available workspace from the editor header. Use Add

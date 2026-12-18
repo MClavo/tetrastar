@@ -62,7 +62,11 @@ export function pollExecution(id: string) {
       if (!isCurrent()) return;
       const missing =
         error instanceof ExecutionError && error.code === "execution_missing";
-      execution.setState({ synchronization: missing ? "missing" : "paused" });
+      execution.setState(
+        missing
+          ? { snapshot: null, synchronization: "missing" }
+          : { synchronization: "paused" },
+      );
     }
   }
 

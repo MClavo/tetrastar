@@ -73,6 +73,28 @@ test("polls without overlap, recovers on retry, and stops on a terminal snapshot
   ).resolves.toBeUndefined();
 });
 
+test("stops polling when the execution disappears and accepts a new run", async () => {
+  vi.useFakeTimers();
+  const { pollExecution, startExecution } = await import("./index");
+  vi.mocked(postExecution)
+    .mockResolvedValueOnce({ id: "run" })
+    .mockResolvedValueOnce({ id: "next" });
+  vi.mocked(readExecution)
+    .mockResolvedValueOnce(running)
+    .mockRejectedValueOnce(new ExecutionError("execution_missing", "Missing"));
+
+  await startExecution(request, "Blueprint", "Workspace");
+  const stop = pollExecution("run");
+  await vi.advanceTimersByTimeAsync(5000);
+  expect(readExecution).toHaveBeenCalledTimes(2);
+  stop();
+
+  await expect(
+    startExecution(request, "Blueprint", "Workspace"),
+  ).resolves.toBeUndefined();
+  expect(postExecution).toHaveBeenCalledTimes(2);
+});
+
 test("aborts reads and ignores responses from a disposed poll", async () => {
   vi.useFakeTimers();
   const { pollExecution, startExecution } = await import("./index");

@@ -65,5 +65,10 @@ export function useSelectedWorkspace() {
   const current = rows.find((row) => row.id === selected);
   return loading || failed || !current?.status?.available
     ? undefined
-    : { id: current.id, revision: current.revision, name: current.name };
+    : {
+        id: current.id,
+        revision: current.revision,
+        name: current.name,
+        rootPath: current.rootPath,
+      };
 }

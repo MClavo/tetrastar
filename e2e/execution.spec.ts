@@ -1,4 +1,4 @@
-import { mkdtemp, realpath, rm, writeFile } from "node:fs/promises";
+import { mkdir, mkdtemp, realpath, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { expect, test } from "@playwright/test";
@@ -9,9 +9,10 @@ test("runs a saved blueprint and follows progress through the simulated Codex ba
   request,
 }, testInfo) => {
   const errors = collectErrors(page);
-  const directory = await realpath(
+  const original = await realpath(
     await mkdtemp(join(tmpdir(), "tetrastar-e2e-run-")),
   );
+  const directory = join(original, "moved");
   const button = (name: string) =>
     page.getByRole("button", { name, exact: true });
   const canvas = page.getByRole("region", { name: "Blueprint canvas" });
@@ -27,15 +28,21 @@ test("runs a saved blueprint and follows progress through the simulated Codex ba
       .press("Enter");
   }
   try {
+    await mkdir(directory);
     const registered = await request.post("/api/workspaces", {
-      data: { name: "Execution workspace", rootPath: directory },
+      data: { name: "Execution workspace", rootPath: original },
     });
     expect(registered.status()).toBe(201);
+    const location = registered.headers().location;
+    if (!location) throw new Error("Missing registration location");
     await page.goto("/");
-    await page.getByRole("button", { name: /^Workspace: / }).click();
-    await page
-      .getByRole("menuitemradio", { name: "Execution workspace", exact: true })
-      .click();
+    const selector = page.getByRole("button", { name: /^Workspace: / });
+    const workspace = page.getByRole("menuitemradio", {
+      name: "Execution workspace",
+      exact: true,
+    });
+    await selector.click();
+    await workspace.click();
 
     await field("Blueprint name").fill("Simulated execution");
     await button("Add Input").click();
@@ -66,6 +73,30 @@ test("runs a saved blueprint and follows progress through the simulated Codex ba
       form.getByText("Simulated execution · Revision 1"),
     ).toBeVisible();
     await expect(form.getByText("Execution workspace")).toBeVisible();
+    await expect(form.getByText(original, { exact: true })).toBeVisible();
+    await page.keyboard.press("Escape");
+
+    const updated = await request.put(location, {
+      data: {
+        name: "Execution workspace",
+        rootPath: directory,
+        expectedRevision: 1,
+      },
+    });
+    expect(updated.status()).toBe(200);
+    await selector.click();
+    await expect(workspace).toContainText(directory);
+    await page.keyboard.press("Escape");
+    await expect(selector).toHaveAccessibleName("Workspace: No workspace");
+    await button("Run").click();
+    await expect(
+      form.getByRole("button", { name: "Start execution" }),
+    ).toBeDisabled();
+    await page.keyboard.press("Escape");
+    await selector.click();
+    await workspace.click();
+    await button("Run").click();
+    await expect(form.getByText(directory, { exact: true })).toBeVisible();
     await expect(form.getByRole("textbox", { name: "style" })).toHaveValue(
       "Brief",
     );
@@ -112,6 +143,127 @@ test("runs a saved blueprint and follows progress through the simulated Codex ba
     expect(errors).toEqual([]);
   } finally {
     await writeFile(join(directory, "release-execution"), "").catch(() => {});
+    await rm(original, { recursive: true, force: true });
+  }
+});
+
+test("clears canvas badges when an execution disappears and starts another run", async ({
+  page,
+  request,
+}) => {
+  const directory = await realpath(
+    await mkdtemp(join(tmpdir(), "tetrastar-e2e-missing-run-")),
+  );
+  const release = join(directory, "release-execution");
+  const button = (name: string) =>
+    page.getByRole("button", { name, exact: true });
+  const canvas = page.getByRole("region", { name: "Blueprint canvas" });
+  const details = page.getByRole("dialog", { name: "Execution", exact: true });
+  const started = () =>
+    page.waitForResponse(
+      (response) =>
+        response.request().method() === "POST" &&
+        response.url().endsWith("/api/executions"),
+    );
+  let pollStatus = 200;
+  await page.route("**/api/executions/*", async (route) => {
+    if (pollStatus === 200) return route.continue();
+    if (pollStatus === 503) return route.fulfill({ status: 503 });
+    await route.fulfill({
+      status: 404,
+      json: {
+        code: "execution_missing",
+        message: "Execution is no longer available.",
+      },
+    });
+  });
+
+  try {
+    const registered = await request.post("/api/workspaces", {
+      data: { name: "Missing run workspace", rootPath: directory },
+    });
+    expect(registered.status()).toBe(201);
+    await page.goto("/");
+    await page.getByRole("button", { name: /^Workspace: / }).click();
+    await page
+      .getByRole("menuitemradio", { name: "Missing run workspace" })
+      .click();
+    await button("Add Input").click();
+    await button("Add Codex").click();
+    await page
+      .getByRole("textbox", { name: "Prompt", exact: true })
+      .fill("Review");
+    await button("Add Output").click();
+    await page
+      .getByRole("textbox", { name: "Output template", exact: true })
+      .fill("{{codex_1.output}}");
+    for (const [source, target] of [
+      ["Input", "Codex"],
+      ["Codex", "Output"],
+    ] as const) {
+      await canvas
+        .getByRole("group", { name: source, exact: true })
+        .press("Enter");
+      await button("Connect to").press("Enter");
+      await page
+        .getByRole("menuitem", { name: target, exact: true })
+        .press("Enter");
+    }
+
+    await button("Run").click();
+    await button("Save and continue").click();
+    const first = started();
+    await button("Start execution").click();
+    const response = await first;
+    expect(response.status()).toBe(202);
+    await expect(
+      details.getByRole("status", { name: "Execution status" }),
+    ).toHaveText("Running");
+    await page.keyboard.press("Escape");
+    await expect(canvas.getByText("Running", { exact: true })).toBeVisible();
+
+    pollStatus = 503;
+    await button("View run").click();
+    await expect(details.getByRole("alert")).toHaveText(
+      "Could not refresh execution status.",
+    );
+    await expect(
+      details.getByRole("status", { name: "Execution status" }),
+    ).toHaveText("Running");
+    await page.keyboard.press("Escape");
+    await expect(canvas.getByText("Running", { exact: true })).toBeVisible();
+    await button("View run").click();
+
+    pollStatus = 404;
+    await button("Retry status").click();
+    await expect(details.getByRole("alert")).toHaveText(
+      "Execution is no longer available.",
+    );
+    await expect(
+      details.getByRole("status", { name: "Execution status" }),
+    ).toHaveCount(0);
+    await page.keyboard.press("Escape");
+    await expect(button("Run")).toBeEnabled();
+    await expect(canvas.getByText("Running", { exact: true })).toHaveCount(0);
+    await expect(canvas.getByText("Completed", { exact: true })).toHaveCount(0);
+
+    // Let the simulated backend release its execution slot before starting again.
+    await writeFile(release, "");
+    const location = response.headers().location;
+    if (!location) throw new Error("Missing execution location");
+    await expect
+      .poll(async (): Promise<unknown> => (await request.get(location)).json())
+      .toMatchObject({ status: "completed" });
+    pollStatus = 200;
+    await button("Run").click();
+    const next = started();
+    await button("Start execution").click();
+    expect((await next).status()).toBe(202);
+    await expect(
+      details.getByRole("status", { name: "Execution status" }),
+    ).toHaveText("Completed");
+  } finally {
+    await writeFile(release, "").catch(() => {});
     await rm(directory, { recursive: true, force: true });
   }
 });

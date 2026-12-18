@@ -1,4 +1,9 @@
-import type { workspaceService } from "../../workspaces/index.ts";
+import {
+  DirectoryError,
+  MissingWorkspace,
+  WorkspaceRevisionConflict,
+  type workspaceService,
+} from "../../workspaces/index.ts";
 import { CodexError, type WorkspaceContext } from "./contracts.ts";
 
 export type ResolveWorkspace = ReturnType<
@@ -10,7 +15,18 @@ export async function resolveWorkspace(
   workspaceId: string,
   ...expected: Array<WorkspaceContext | undefined>
 ) {
-  const { id, revision, workingDirectory } = await resolve(workspaceId);
+  const { id, revision, workingDirectory } = await resolve(workspaceId).catch(
+    (error: unknown) => {
+      if (
+        (error instanceof DirectoryError &&
+          error.code !== "filesystem_error") ||
+        error instanceof MissingWorkspace ||
+        error instanceof WorkspaceRevisionConflict
+      )
+        throw new CodexError("workspace");
+      throw error;
+    },
+  );
   if (
     id !== workspaceId ||
     expected.some(

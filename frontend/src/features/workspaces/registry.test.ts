@@ -62,3 +62,31 @@ test("a write invalidates prior lists, checks and failures and retains selection
     registry(saved, { type: "listed", generation: 1, rows: [second] }).selected,
   ).toBeNull();
 });
+
+test("a registry refresh preserves a rename and clears selection when the directory changes", () => {
+  const refreshing = registry(selected, { type: "refresh" });
+  const renamed = { ...first, name: "Renamed", revision: 2 };
+  const afterRename = registry(refreshing, {
+    type: "listed",
+    generation: refreshing.generation,
+    rows: [renamed],
+  });
+  expect(afterRename.selected).toBe(first.id);
+
+  const afterMove = registry(registry(afterRename, { type: "refresh" }), {
+    type: "listed",
+    generation: refreshing.generation + 1,
+    rows: [{ ...renamed, rootPath: "/moved", revision: 3 }],
+  });
+  expect(afterMove.selected).toBeNull();
+  const available = registry(afterMove, {
+    type: "checked",
+    generation: afterMove.generation,
+    id: first.id,
+    status: { available: true },
+  });
+  expect(available.selected).toBeNull();
+  expect(registry(available, { type: "select", id: first.id }).selected).toBe(
+    first.id,
+  );
+});

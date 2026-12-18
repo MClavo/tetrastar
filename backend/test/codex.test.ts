@@ -1,6 +1,32 @@
 import { expect, test } from "vitest";
+import { resolveWorkspace } from "../src/modules/codex/application/workspace.ts";
 import { lineDecoder } from "../src/modules/codex/infrastructure/client.ts";
 import { collectTurn } from "../src/modules/codex/infrastructure/events.ts";
+import {
+  DirectoryError,
+  WorkspaceRevisionConflict,
+} from "../src/modules/workspaces/index.ts";
+
+test("classifies a revision conflict from workspace resolution", async () => {
+  await expect(
+    resolveWorkspace(
+      () => Promise.reject(new WorkspaceRevisionConflict()),
+      "project",
+    ),
+  ).rejects.toMatchObject({ code: "workspace" });
+});
+
+test.each([
+  new Error("Database failure"),
+  new DirectoryError("filesystem_error"),
+])(
+  "preserves infrastructure errors from workspace resolution (%s)",
+  async (error) => {
+    await expect(
+      resolveWorkspace(() => Promise.reject(error), "project"),
+    ).rejects.toBe(error);
+  },
+);
 
 test("frames split UTF-8 bytes and multiple messages across controlled chunks", () => {
   const decode = lineDecoder();

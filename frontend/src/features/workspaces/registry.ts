@@ -52,8 +52,20 @@ export function registry(state: Registry, action: Action): Registry {
       };
     case "failed":
       return { ...state, loading: false, failed: true };
-    case "listed":
-      return replace({ ...state, loading: false }, action.rows);
+    case "listed": {
+      const current = state.rows.find((row) => row.id === state.selected);
+      return {
+        ...state,
+        loading: false,
+        rows: action.rows,
+        selected: action.rows.some(
+          (row) =>
+            row.id === state.selected && row.rootPath === current?.rootPath,
+        )
+          ? state.selected
+          : null,
+      };
+    }
     case "checked":
       return {
         ...state,

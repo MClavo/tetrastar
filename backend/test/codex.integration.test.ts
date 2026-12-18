@@ -5,7 +5,7 @@ import { join } from "node:path";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import { buildApp } from "../src/app/app.ts";
 import type { ExecutionEvent } from "../src/modules/codex/index.ts";
-import { startClient } from "../src/modules/codex/infrastructure/client.ts";
+import * as clients from "../src/modules/codex/infrastructure/client.ts";
 import type { Workspace } from "../src/modules/workspaces/index.ts";
 
 function simulated(mode = "normal") {
@@ -86,7 +86,9 @@ test("routes early and interleaved notifications once and resumes explicitly", a
 
 test("rejects missing workspaces, stale references and changed directories", async () => {
   const id = await register();
-  await expect(app.codex.open("missing")).rejects.toThrow();
+  await expect(app.codex.open("missing")).rejects.toMatchObject({
+    code: "workspace",
+  });
   const session = await app.codex.open(id);
   await expect(
     app.codex.open(id, {
@@ -110,7 +112,7 @@ test("rejects missing workspaces, stale references and changed directories", asy
   ).rejects.toMatchObject({ code: "workspace" });
   rmSync(directory, { recursive: true });
   await expect(app.codex.open(id)).rejects.toMatchObject({
-    code: "missing_directory",
+    code: "workspace",
   });
 });
 
@@ -205,7 +207,7 @@ test.each([
 test("correlates concurrent requests, sanitizes errors and rejects pending work on close", async ({
   onTestFinished,
 }) => {
-  const client = startClient(directory, simulated());
+  const client = clients.startClient(directory, simulated());
   onTestFinished(() => client.close());
   await client.initialize();
   const notices: string[] = [];
@@ -235,7 +237,7 @@ test("correlates concurrent requests, sanitizes errors and rejects pending work 
 test("request deadline forcibly terminates a ready process that survives EOF", async ({
   onTestFinished,
 }) => {
-  const client = startClient(directory, {
+  const client = clients.startClient(directory, {
     ...simulated("linger"),
     timeoutMs: 1000,
   });
@@ -255,7 +257,7 @@ test("request deadline forcibly terminates a ready process that survives EOF", a
 test.skipIf(process.platform === "win32")(
   "closes when an exited launcher leaves its stdout open in a descendant",
   async ({ onTestFinished }) => {
-    const client = startClient(directory, simulated("launcher"));
+    const client = clients.startClient(directory, simulated("launcher"));
     onTestFinished(() => client.close());
     const ready = Promise.withResolvers<void>();
     client.listen(
@@ -432,6 +434,97 @@ test("executes a blueprint through the composed workspace and Codex services", a
     },
   });
 });
+
+test.each([
+  ["initialize", "directory"],
+  ["initialize", "registration"],
+  ["initialize", "revision"],
+  ["thread/start", "directory"],
+  ["thread/start", "registration"],
+  ["thread/start", "revision"],
+] as const)(
+  "classifies a workspace failure after %s (%s) and closes the client",
+  async (phase, change) => {
+    const id = await register();
+    const url = "/api/workspaces/" + id;
+    async function changeWorkspace() {
+      switch (change) {
+        case "directory":
+          rmSync(directory, { recursive: true });
+          break;
+        case "registration":
+          expect(
+            (
+              await app.inject({
+                method: "DELETE",
+                url,
+                payload: { expectedRevision: 1 },
+              })
+            ).statusCode,
+          ).toBe(204);
+          break;
+        case "revision":
+          expect(
+            (
+              await app.inject({
+                method: "PUT",
+                url,
+                payload: { name: "Renamed", expectedRevision: 1 },
+              })
+            ).statusCode,
+          ).toBe(200);
+      }
+    }
+
+    let closed = false;
+    const methods: string[] = [];
+    const launch = clients.startClient;
+    const spy = vi
+      .spyOn(clients, "startClient")
+      .mockImplementation((...args) => {
+        const client = launch(...args);
+        const initialize = client.initialize.bind(client);
+        const request = client.request;
+        client.initialize = async () => {
+          await initialize();
+          if (phase === "initialize") await changeWorkspace();
+        };
+        client.request = async (method, params) => {
+          methods.push(method);
+          const response = await request(method, params);
+          if (method === phase) await changeWorkspace();
+          return response;
+        };
+        client.closed
+          .then(() => {
+            closed = true;
+          })
+          .catch(console.error);
+        return client;
+      });
+    try {
+      const run = await app.execution.start(executionRequest(id, "forbidden"));
+      if (!run.ok) throw new Error(JSON.stringify(run.failure));
+      expect(await run.completion).toMatchObject({
+        status: "failed",
+        failure: {
+          code: "node_failed",
+          nodeId: "step",
+          reason: "workspace",
+          message: "The execution workspace is unavailable or has changed.",
+        },
+      });
+      expect(methods).toEqual(
+        phase === "initialize"
+          ? ["account/read"]
+          : ["account/read", "thread/start"],
+      );
+      expect(closed).toBe(true);
+    } finally {
+      spy.mockRestore();
+    }
+  },
+);
 
 test.each(["execution-handshake", "execution-turn"])(
   "app shutdown drains a workflow during %s",
