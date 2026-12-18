@@ -1,4 +1,4 @@
-import { parseTemplate, resolveTemplate } from "@tetrastar/blueprints";
+import { parseTemplate } from "@tetrastar/blueprints";
 import { CodexError, type CodexSession } from "../../codex/index.ts";
 import type { PlannedNode } from "../domain/plan.ts";
 import {
@@ -23,19 +23,58 @@ type OpenCodex = (
 ) => Promise<CodexSession>;
 type CodexNode = Extract<PlannedNode, { type: "Codex" }>;
 
+// Measure JSON string content in UTF-16 code units. Counting each surrogate as
+// an escape also covers lone surrogates and bounds pairs split across parts.
+function escapedLength(value: string) {
+  let length = value.length;
+  for (let index = 0; index < value.length; index++) {
+    const code = value.charCodeAt(index);
+    if (
+      code === 0x22 ||
+      code === 0x5c ||
+      (code >= 8 && code <= 13 && code !== 11)
+    )
+      length++;
+    else if (code < 32 || (code >= 0xd800 && code <= 0xdfff)) length += 5;
+  }
+  return length;
+}
+
+type RenderResult =
+  | { ok: true; text: string }
+  | { ok: false; reason: "unresolved_reference" | "template_too_large" };
+
 function render(
   template: string,
   context: ExecutionContext,
-): string | undefined {
-  const values = new Map<string, string>();
+  budget: number,
+): RenderResult {
+  const chunks: string[] = [];
+  const referenceLengths = new Map<string, number>();
+  let remaining = budget;
   for (const part of parseTemplate(template)) {
-    if (part.kind === "malformed") return undefined;
-    if (part.kind !== "reference") continue;
-    const value = context.inputs[part.key] ?? context.outputs[part.key];
-    if (typeof value !== "string") return undefined;
-    values.set(part.key, value);
+    if (part.kind === "malformed")
+      return { ok: false, reason: "unresolved_reference" };
+    const value =
+      part.kind === "reference"
+        ? (context.inputs[part.key] ?? context.outputs[part.key])
+        : part.text;
+    if (typeof value !== "string")
+      return { ok: false, reason: "unresolved_reference" };
+    if (value.length > remaining)
+      return { ok: false, reason: "template_too_large" };
+    let length: number;
+    if (part.kind === "reference") {
+      length = referenceLengths.get(part.key) ?? escapedLength(value);
+      referenceLengths.set(part.key, length);
+    } else {
+      length = escapedLength(value);
+    }
+    remaining -= length;
+    if (remaining < 0) return { ok: false, reason: "template_too_large" };
+    chunks.push(value);
   }
-  return resolveTemplate(template, values);
+  return { ok: true, text: chunks.join("") };
 }
 
 function failed(nodeId: string, reason: NodeExecutionFailure["reason"]) {
@@ -70,11 +109,14 @@ async function runSession(
   }
 }
 
-function codexExecutor(open: OpenCodex): NodeExecutor<CodexNode> {
+function codexExecutor(
+  open: OpenCodex,
+  budget: number,
+): NodeExecutor<CodexNode> {
   return async (node, context, signal) => {
     if (signal.aborted) return { status: "cancelled" };
-    const prompt = render(node.prompt, context);
-    if (prompt === undefined) return failed(node.id, "unresolved_reference");
+    const prompt = render(node.prompt, context, budget);
+    if (!prompt.ok) return failed(node.id, prompt.reason);
     const { workspace } = context;
     let outcome: NodeExecutionResult<CodexNode> = failed(node.id, "codex");
     let session: CodexSession | undefined;
@@ -92,7 +134,7 @@ function codexExecutor(open: OpenCodex): NodeExecutor<CodexNode> {
         expectedWorkspace: workspace,
       });
       signal.addEventListener("abort", onAbort, { once: true });
-      outcome = await runSession(session, node, prompt, workspace, signal);
+      outcome = await runSession(session, node, prompt.text, workspace, signal);
     } catch (error) {
       outcome = signal.aborted
         ? { status: "cancelled" }
@@ -116,16 +158,23 @@ function codexExecutor(open: OpenCodex): NodeExecutor<CodexNode> {
   };
 }
 
-export function nodeExecutors(open: OpenCodex): NodeExecutors {
+export function nodeExecutors(
+  open: OpenCodex,
+  // Both limits count JSON string content without its surrounding quotes.
+  limits: Readonly<{ prompt: number; output: number }> = {
+    prompt: 1024 * 1024,
+    output: 1024 * 1024,
+  },
+): NodeExecutors {
   return {
     Input: () => Promise.resolve({ status: "completed" }),
-    Codex: codexExecutor(open),
+    Codex: codexExecutor(open, limits.prompt),
     Output: (node, context) => {
-      const output = render(node.template, context);
+      const output = render(node.template, context, limits.output);
       return Promise.resolve(
-        output === undefined
-          ? failed(node.id, "unresolved_reference")
-          : { status: "completed", output },
+        output.ok
+          ? { status: "completed", output: output.text }
+          : failed(node.id, output.reason),
       );
     },
   };

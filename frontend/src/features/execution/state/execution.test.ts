@@ -17,7 +17,7 @@ const request = {
   blueprintRevision: 1,
   workspaceId: "workspace",
   workspaceRevision: 1,
-  inputs: {},
+  inputs: [],
 };
 const running: ExecutionSnapshot = {
   id: "run",

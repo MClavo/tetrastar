@@ -86,15 +86,13 @@ function draft(...prompts: string[]) {
 }
 
 async function setup(document = draft()) {
-  const blueprint = identity.parse(
-    (
-      await app.inject({
-        method: "POST",
-        url: "/api/blueprints",
-        payload: document,
-      })
-    ).json(),
-  );
+  const saved = await app.inject({
+    method: "POST",
+    url: "/api/blueprints",
+    payload: document,
+  });
+  expect(saved.statusCode).toBe(201);
+  const blueprint = identity.parse(saved.json());
   const workspace = identity.parse(
     (
       await app.inject({
@@ -169,6 +167,49 @@ test("admits a pinned revision, reports progress, and publishes only final outpu
   expect(snapshot).not.toHaveProperty("workspace.workingDirectory");
   expect(snapshot).not.toHaveProperty("nodes.1.output");
   expect(snapshot).not.toHaveProperty("inputs");
+});
+
+test("runs a saved blueprint with prototype-sensitive input names", async () => {
+  const document = draft();
+  const names = ["__proto__", "constructor"];
+  document.definition.nodes.input = {
+    ...createNode("input", "Input", 1),
+    variables: names.map((name) => ({
+      name,
+      description: "",
+      required: false,
+      defaultValue: "default",
+    })),
+  };
+  document.definition.nodes.output = {
+    ...createNode("output", "Output", 1),
+    template: "{{input_1.__proto__}} {{input_1.constructor}}",
+  };
+  const request = await setup(document);
+  const inputs = [
+    { name: "__proto__", value: "first" },
+    { name: "constructor", value: "second" },
+  ];
+  const duplicate = await start({ ...request, inputs: [...inputs, inputs[0]] });
+  expect(duplicate.statusCode).toBe(400);
+  expect(duplicate.json()).toMatchObject({ code: "invalid_request" });
+
+  const poisoned = await start({
+    ...request,
+    inputs: { ["__proto__"]: "first" },
+  });
+  expect(poisoned.statusCode).toBe(400);
+  expect(poisoned.json()).toMatchObject({ code: "invalid_request" });
+
+  const response = await start({ ...request, inputs });
+  expect(response.statusCode).toBe(202);
+  const { id } = accepted.parse(response.json());
+  await expect
+    .poll(() => state(id))
+    .toMatchObject({
+      status: "completed",
+      output: "first second",
+    });
 });
 
 test("returns typed validation, local protection, revision and lookup errors", async () => {

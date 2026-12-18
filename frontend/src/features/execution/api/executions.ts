@@ -61,7 +61,7 @@ export type RunRequest = {
   blueprintRevision: number;
   workspaceId: string;
   workspaceRevision: number;
-  inputs: Record<string, string>;
+  inputs: { name: string; value: string }[];
 };
 
 export class ExecutionError extends Error {

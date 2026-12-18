@@ -41,6 +41,7 @@ export type ExecutionContext = Readonly<{
 const nodeFailureMessages = {
   unresolved_reference:
     "The template contains an unresolved or malformed reference.",
+  template_too_large: "The rendered template exceeds the execution size limit.",
   workspace: "The execution workspace is unavailable or has changed.",
   codex: "The Codex session or turn failed.",
   cleanup: "The Codex session could not be closed.",

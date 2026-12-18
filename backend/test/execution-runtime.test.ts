@@ -252,6 +252,85 @@ test("rejects malformed or unavailable references before opening a session", asy
   expect(open).not.toHaveBeenCalled();
 });
 
+test("counts repeated references and literal text against the prompt limit", async () => {
+  const first = session("next");
+  const second = session("done");
+  const open = vi
+    .fn()
+    .mockResolvedValueOnce(first)
+    .mockResolvedValueOnce(second);
+  const service = executionService(
+    resolveWorkspace,
+    nodeExecutors(open, { prompt: 5, output: 100 }),
+  );
+  const oversized = accepted(
+    await service.start({ ...request(), inputs: { task: "abc" } }),
+  );
+  expect(await oversized.completion).toMatchObject({
+    status: "failed",
+    failure: {
+      code: "node_failed",
+      nodeId: "first",
+      reason: "template_too_large",
+    },
+    nodes: [
+      { status: "completed" },
+      { status: "failed" },
+      { status: "skipped" },
+      { status: "skipped" },
+    ],
+  });
+  expect(open).not.toHaveBeenCalled();
+
+  const boundary = accepted(
+    await service.start({ ...request(), inputs: { task: "ab" } }),
+  );
+  expect(await boundary.completion).toMatchObject({ status: "completed" });
+  expect(first.run).toHaveBeenCalledWith("ab/ab");
+});
+
+test("bounds retained output by its JSON-escaped length", async () => {
+  const service = executionService(
+    resolveWorkspace,
+    nodeExecutors(vi.fn(), { prompt: 100, output: 12 }),
+  );
+  const output = "\u0000\u0001";
+  const blueprint = { id: "blueprint", revision: 1 };
+  const boundary = accepted(
+    await service.start({
+      ...request(false),
+      blueprint,
+      inputs: { task: output },
+    }),
+  );
+  await boundary.completion;
+  expect(JSON.stringify(service.get(boundary.id))).toContain(
+    '"output":' + JSON.stringify(output),
+  );
+
+  const oversized = accepted(
+    await service.start({
+      ...request(false),
+      blueprint,
+      inputs: { task: output + "a" },
+    }),
+  );
+  await oversized.completion;
+  const snapshot = service.get(oversized.id);
+  const failure = {
+    code: "node_failed",
+    nodeId: "output",
+    reason: "template_too_large",
+    message: "The rendered template exceeds the execution size limit.",
+  };
+  expect(snapshot).toMatchObject({
+    status: "failed",
+    failure,
+    nodes: [{ status: "completed" }, { status: "failed", failure }],
+  });
+  expect(snapshot).not.toHaveProperty("output");
+});
+
 test("rejects invalid executor results before publishing outputs", async () => {
   const base = nodeExecutors(vi.fn());
   const service = executionService(resolveWorkspace, {

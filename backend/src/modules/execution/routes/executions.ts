@@ -20,6 +20,9 @@ const body = z.strictObject({
   workspaceRevision: revision,
   inputs: z.unknown(),
 });
+const inputEntries = z.array(
+  z.strictObject({ name: z.string(), value: z.string() }),
+);
 
 const failures = {
   invalid_request: [400, "Invalid execution request."],
@@ -123,6 +126,28 @@ export function executionRoutes(
       workspaceRevision,
       inputs,
     } = parsed.data;
+    let runtimeInputs = inputs;
+    if (Array.isArray(inputs)) {
+      const entries = inputEntries.safeParse(inputs);
+      if (!entries.success)
+        return fail(
+          reply,
+          400,
+          "invalid_request",
+          "Expected named input values.",
+        );
+      const values = new Map(
+        entries.data.map(({ name, value }) => [name, value]),
+      );
+      if (values.size !== entries.data.length)
+        return fail(
+          reply,
+          400,
+          "invalid_request",
+          "Input names must be unique.",
+        );
+      runtimeInputs = Object.fromEntries(values);
+    }
     const { definition, revision, id } = blueprints.get(blueprintId);
     if (revision !== blueprintRevision)
       return fail(
@@ -136,7 +161,7 @@ export function executionRoutes(
       blueprint: { id, revision },
       workspaceId,
       workspaceRevision,
-      inputs,
+      inputs: runtimeInputs,
     });
     if (!result.ok) {
       const { failure } = result;

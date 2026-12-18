@@ -218,7 +218,7 @@ function RunForm({
           blueprintRevision: saved.revision,
           workspaceId: workspace.id,
           workspaceRevision: workspace.revision,
-          inputs: Object.fromEntries(values),
+          inputs: Array.from(values, ([name, value]) => ({ name, value })),
         },
         blueprintName,
         workspace.name,
