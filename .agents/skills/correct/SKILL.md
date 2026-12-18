@@ -5,6 +5,8 @@ description: Prevent recurring Tetrastar agent mistakes through narrow engineeri
 
 # Prevent recurrence
 
+Follow the incremental exploration and evidence reuse policy in `AGENTS.md`. Start from supplied evidence and do not reconstruct an already established diagnosis unless its critical claims need validation.
+
 1. Reconstruct the mistake and its impact from the code, tests, local repository history and supplied evidence. Identify the root cause. Use external agent session histories only when explicitly provided or authorized.
 2. Look for independent examples of the same cause. If the evidence shows only an unusual isolated case, report that limit and avoid general restrictions.
 3. Reproduce the invalid case and determine why existing gates missed it. Distinguish a missing check from a check that was skipped. If enforcement already exists, address the gap in its use without adding redundant prose.
