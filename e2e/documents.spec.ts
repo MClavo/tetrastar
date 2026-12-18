@@ -257,6 +257,7 @@ test("connects restored nodes with selector characters and saves their original 
     issued: { Input: 0, Codex: 1, Output: 1 },
   });
   await openSaved(page, name);
+  await expect(page.getByText("125%", { exact: true })).toBeVisible();
   await group("Codex")
     .getByLabel("Outgoing port")
     .dragTo(group("Output").getByLabel("Incoming port"), { steps: 12 });

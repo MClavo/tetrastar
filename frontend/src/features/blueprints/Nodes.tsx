@@ -1,3 +1,6 @@
+import { useContext } from "react";
+import { RunStatus } from "@/features/execution";
+import { CanvasRunStatuses } from "./canvas-run-statuses";
 import { Handle, Position, type NodeProps } from "@xyflow/react";
 import {
   ArrowRightToLine,
@@ -57,6 +60,7 @@ export const nodeWidth = 184;
 export const headerHeight = 60;
 
 export function CanvasNode({ data: { node, label } }: NodeProps<FlowNode>) {
+  const status = useContext(CanvasRunStatuses).get(node.id);
   return (
     <div style={{ width: nodeWidth }}>
       <div
@@ -88,6 +92,11 @@ export function CanvasNode({ data: { node, label } }: NodeProps<FlowNode>) {
           />
         )}
       </div>
+      {status && (
+        <div className="mx-3.5 mb-2">
+          <RunStatus status={status} />
+        </div>
+      )}
       {node.type === "Codex" && (
         <div className="mx-2.5 mb-2.5 flex items-start gap-1.5 rounded-md bg-muted px-2 py-1.5 text-xs leading-4.5 text-muted-foreground">
           <TextAlignStart

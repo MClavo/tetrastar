@@ -1,7 +1,11 @@
 import { isAbsolute } from "node:path";
 import { z } from "zod";
 import { homedir } from "node:os";
-import { CodexError, type SessionReference } from "../application/contracts.ts";
+import {
+  CodexError,
+  type SessionReference,
+  type WorkspaceContext,
+} from "../application/contracts.ts";
 import {
   resolveWorkspace,
   type ResolveWorkspace,
@@ -9,13 +13,14 @@ import {
 import { startClient, type Client, type LaunchOptions } from "./client.ts";
 import { connect, establish } from "./session.ts";
 
+const workspaceContext = z.object({
+  workspaceId: z.string().min(1),
+  workspaceRevision: z.int().positive(),
+  workingDirectory: z.string().refine(isAbsolute),
+});
 const reference = z.object({
   threadId: z.string().min(1),
-  workspace: z.object({
-    workspaceId: z.string().min(1),
-    workspaceRevision: z.int().positive(),
-    workingDirectory: z.string().refine(isAbsolute),
-  }),
+  workspace: workspaceContext,
 });
 
 export function codexService(
@@ -58,16 +63,25 @@ export function codexService(
     },
     async open(
       workspaceId: string,
-      options: { resume?: SessionReference; readOnly?: boolean } = {},
+      options: {
+        resume?: SessionReference;
+        readOnly?: boolean;
+        expectedWorkspace?: WorkspaceContext;
+      } = {},
     ) {
       const { readOnly = false } = options;
       const parsed = reference.optional().safeParse(options.resume);
-      if (!parsed.success) throw new CodexError("workspace");
+      const expected = workspaceContext
+        .optional()
+        .safeParse(options.expectedWorkspace);
+      if (!parsed.success || !expected.success)
+        throw new CodexError("workspace");
       const resume = parsed.data;
       const workspace = await resolveWorkspace(
         resolve,
         workspaceId,
         resume?.workspace,
+        expected.data,
       );
       const client = await launch(workspace.workingDirectory);
       try {

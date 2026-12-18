@@ -2,6 +2,7 @@ export {
   workspaceService,
   DirectoryError,
   MissingWorkspace,
+  RevisionConflict as WorkspaceRevisionConflict,
   type Workspace,
 } from "./application/workspaces.ts";
 export { resolveDirectory } from "./infrastructure/directory.ts";

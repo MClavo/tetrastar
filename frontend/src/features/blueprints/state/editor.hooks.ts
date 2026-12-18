@@ -30,3 +30,5 @@ export function useDirty() {
     [blueprint, layout, issued, baseline],
   );
 }
+
+export const useSavedVersion = () => useStore(editor, (s) => s.saved);

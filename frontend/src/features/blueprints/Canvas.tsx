@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useMemo, useState } from "react";
 import {
   Background,
   Panel,
@@ -9,7 +9,13 @@ import {
 import { CircleAlert, Scan, Minus, Plus, X } from "lucide-react";
 import { IconButton } from "@/shared/components/ui/icon-button";
 import { Button } from "@/shared/components/ui/button";
-import { showConnectionError, useEditorError, useSelectedId } from "./state";
+import {
+  showConnectionError,
+  useEditorError,
+  useSelectedId,
+  useDirty,
+  useSavedVersion,
+} from "./state";
 import {
   flowId,
   onConnect,
@@ -18,6 +24,9 @@ import {
   useFlowGraph,
 } from "./flow";
 import { CanvasNode, NodeIcon } from "./Nodes";
+
+import { useMatchingNodes } from "@/features/execution";
+import { CanvasRunStatuses } from "./canvas-run-statuses";
 
 const nodeTypes = { blueprint: CanvasNode };
 
@@ -116,62 +125,73 @@ export function Canvas({
   onStart: () => void;
 }) {
   const selected = useSelectedId();
+  const dirty = useDirty();
+  const saved = useSavedVersion();
+  const runNodes = useMatchingNodes(dirty ? null : saved);
+  const runStatuses = useMemo(
+    () => new Map(runNodes?.map(({ id, status }) => [id, status])),
+    [runNodes],
+  );
   const graph = useFlowGraph();
   const error = useEditorError();
   const empty = !graph.nodes.length;
   const [fitOnOpen] = useState(!empty);
   return (
-    <ReactFlow
-      {...graph}
-      fitView={fitOnOpen}
-      fitViewOptions={{ maxZoom: 1.25, padding: 0.15 }}
-      nodeTypes={nodeTypes}
-      onNodesChange={onNodesChange}
-      onEdgesChange={onEdgesChange}
-      onKeyDown={(event) => {
-        if (event.key !== "Delete" && event.key !== "Backspace") return;
-        if (
-          !selected ||
-          !(event.target instanceof Element) ||
-          event.target.getAttribute("data-id") !== flowId(selected)
-        )
-          return;
-        event.preventDefault();
-        onDelete(selected);
-      }}
-      deleteKeyCode={null}
-      onNodeClick={focusElement}
-      onEdgeClick={focusElement}
-      multiSelectionKeyCode={null}
-      selectionKeyCode={null}
-      minZoom={0.1}
-      onConnect={onConnect}
-      onConnectStart={() => showConnectionError(null)}
-      onConnectEnd={(...[, state]) => {
-        if (state.isValid === false)
-          showConnectionError("Connect an outgoing port to an incoming port.");
-      }}
-      onPaneClick={() => showConnectionError(null)}
-    >
-      <Background gap={22} size={1.6} />
-      {empty && <EmptyCanvas onStart={onStart} />}
-      {error && (
-        <Panel
-          position="top-center"
-          role="alert"
-          className="flex w-max max-w-[90%] items-center gap-2 rounded-lg border bg-popover py-1 pr-1 pl-3 text-xs text-warning shadow-floating"
-        >
-          <CircleAlert className="size-4" />
-          {error}
-          <IconButton
-            label="Dismiss error"
-            onClick={() => showConnectionError(null)}
+    <CanvasRunStatuses.Provider value={runStatuses}>
+      <ReactFlow
+        {...graph}
+        fitView={fitOnOpen}
+        fitViewOptions={{ maxZoom: 1.25, padding: 0.15 }}
+        nodeTypes={nodeTypes}
+        onNodesChange={onNodesChange}
+        onEdgesChange={onEdgesChange}
+        onKeyDown={(event) => {
+          if (event.key !== "Delete" && event.key !== "Backspace") return;
+          if (
+            !selected ||
+            !(event.target instanceof Element) ||
+            event.target.getAttribute("data-id") !== flowId(selected)
+          )
+            return;
+          event.preventDefault();
+          onDelete(selected);
+        }}
+        deleteKeyCode={null}
+        onNodeClick={focusElement}
+        onEdgeClick={focusElement}
+        multiSelectionKeyCode={null}
+        selectionKeyCode={null}
+        minZoom={0.1}
+        onConnect={onConnect}
+        onConnectStart={() => showConnectionError(null)}
+        onConnectEnd={(...[, state]) => {
+          if (state.isValid === false)
+            showConnectionError(
+              "Connect an outgoing port to an incoming port.",
+            );
+        }}
+        onPaneClick={() => showConnectionError(null)}
+      >
+        <Background gap={22} size={1.6} />
+        {empty && <EmptyCanvas onStart={onStart} />}
+        {error && (
+          <Panel
+            position="top-center"
+            role="alert"
+            className="flex w-max max-w-[90%] items-center gap-2 rounded-lg border bg-popover py-1 pr-1 pl-3 text-xs text-warning shadow-floating"
           >
-            <X />
-          </IconButton>
-        </Panel>
-      )}
-      <Navigation empty={empty} />
-    </ReactFlow>
+            <CircleAlert className="size-4" />
+            {error}
+            <IconButton
+              label="Dismiss error"
+              onClick={() => showConnectionError(null)}
+            >
+              <X />
+            </IconButton>
+          </Panel>
+        )}
+        <Navigation empty={empty} />
+      </ReactFlow>
+    </CanvasRunStatuses.Provider>
   );
 }

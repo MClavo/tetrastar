@@ -96,3 +96,8 @@ export function deleteDocument(target: BlueprintMetadata) {
     return true;
   });
 }
+
+export function readRunnableBlueprint() {
+  const { saved, pending } = editor.getState();
+  return saved && !pending && !hasChanges() ? { ...saved } : null;
+}

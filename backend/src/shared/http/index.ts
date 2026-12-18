@@ -52,7 +52,7 @@ export function requestFailure(
   );
 }
 
-export function protectLocalApi(app: FastifyInstance) {
+export function protectLocalApi(app: FastifyInstance, typed = false) {
   app.addHook("onRequest", async (request, reply) => {
     const { host, origin } = request.headers;
     if (
@@ -63,6 +63,7 @@ export function protectLocalApi(app: FastifyInstance) {
     )
       return reply.code(403).send({
         statusCode: 403,
+        ...(typed ? { code: "forbidden" } : {}),
         error: "Forbidden",
         message: "Local same-origin requests only.",
       });
@@ -74,6 +75,7 @@ export function protectLocalApi(app: FastifyInstance) {
     )
       return reply.code(415).send({
         statusCode: 415,
+        ...(typed ? { code: "unsupported_media_type" } : {}),
         error: "Unsupported Media Type",
         message: "Expected application/json.",
       });

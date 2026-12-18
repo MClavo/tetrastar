@@ -1,4 +1,4 @@
-import { useRef, useState, type ReactNode } from "react";
+import { useMemo, useRef, useState, type ReactNode } from "react";
 import { ReactFlowProvider, useReactFlow } from "@xyflow/react";
 import {
   GripVertical,
@@ -13,11 +13,20 @@ import { Button } from "@/shared/components/ui/button";
 import { TooltipProvider } from "@/shared/components/ui/tooltip";
 import {
   useBlueprintName,
+  useDirty,
+  useNodes,
+  usePending,
+  useSavedVersion,
+  readRunnableBlueprint,
+  saveDocument,
   useGeneration,
   renameBlueprint,
   addNode,
   deleteElement,
 } from "./state";
+import { RunControls } from "@/features/execution";
+import { useSelectedWorkspace } from "@/features/workspaces";
+import { nodeLabels } from "./labels";
 import { DocumentControls } from "./DocumentControls";
 import { Inspector } from "./Inspector";
 import { NodeIdentity, headerHeight, nodeWidth } from "./Nodes";
@@ -29,7 +38,7 @@ function BlueprintName() {
   return (
     <label className="group relative min-w-0">
       <Input
-        className="field-sizing-content max-w-full min-w-32 truncate border-transparent bg-transparent pr-7 font-medium hover:border-transparent hover:bg-accent focus:bg-field"
+        className="field-sizing-content max-w-full min-w-0 truncate border-transparent bg-transparent pr-7 font-medium hover:border-transparent hover:bg-accent focus:bg-field"
         aria-label="Blueprint name"
         placeholder="Untitled blueprint"
         value={name}
@@ -178,6 +187,30 @@ function Workspace({
   );
 }
 
+function BlueprintRunControls() {
+  const name = useBlueprintName();
+  const workspace = useSelectedWorkspace();
+  const saved = useSavedVersion();
+  const dirty = useDirty();
+  const pending = usePending();
+  const nodes = useNodes();
+  const names = useMemo(() => nodeLabels(nodes), [nodes]);
+  const input = Object.values(nodes).find(({ type }) => type === "Input");
+  return (
+    <RunControls
+      saved={saved}
+      dirty={dirty}
+      documentPending={!!pending}
+      blueprintName={name}
+      workspace={workspace}
+      variables={input?.type === "Input" ? input.variables : []}
+      nodeNames={names}
+      readRunnableBlueprint={readRunnableBlueprint}
+      saveDocument={saveDocument}
+    />
+  );
+}
+
 export function BlueprintEditor({
   headerControls,
   brand,
@@ -202,6 +235,7 @@ export function BlueprintEditor({
         <div className="ml-auto flex shrink-0 items-center gap-1 text-muted-foreground">
           {headerControls}
           <DocumentControls />
+          <BlueprintRunControls />
           <span className="mx-2 h-4 border-l" />
           <IconButton
             size="icon"

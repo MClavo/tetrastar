@@ -28,7 +28,7 @@ A local-first visual development environment for reusable AI workflows.
 
 Repeating an AI-assisted development task often means reconstructing the steps and instructions from a previous conversation. Tetrastar aims to make that process explicit in a **blueprint**, a reusable workflow that developers can inspect, revise and run from a local workspace.
 
-The goal is to design and manage blueprints visually, with Codex as the first planned execution target.
+Design, manage and run local blueprints with Codex.
 
 ## Development status
 
@@ -38,7 +38,7 @@ Edit the name in the header and choose **Save** (Ctrl+S or ⌘S). **Blueprints**
 
 Saving is explicit. There is no autosave or draft recovery. Commit variable forms with **Save variable** before saving the blueprint. If another window saves first, your changes stay in the editor. Copy any edits you need before reopening the latest version and discarding local changes. There is no automatic merge or forced overwrite. If the connection drops during the first save, check the library before retrying because the server may already have created the document.
 
-Disconnected nodes are allowed, and connections must form sequential chains without cycles. Workflow execution is still planned. Editing requires no Codex setup.
+Disconnected nodes are allowed, and connections must form sequential chains without cycles. Drafts can be saved while incomplete. Run requires a complete Input-to-Output chain and a selected workspace. Editing requires no Codex setup.
 
 ### Register a local project
 
@@ -130,6 +130,24 @@ Use the revision from the record you edited or confirmed for deletion as `expect
 
 Both APIs restrict Host to localhost or 127.0.0.1, check browser Origin when present, reject cross-site requests and require JSON writes. These checks do not authenticate callers or authorize filesystem access. Local processes can open the system folder chooser, read paths, probe directory availability and change registrations with the server's privileges. Keep the service on loopback in a trusted environment. Access checks depend on OS semantics and may become stale. Registration grants no execution capability.
 
+## Running a blueprint
+
+Select an available workspace in the editor header, then choose **Run**. For a new or edited blueprint, choose **Save and continue** to save the revision before entering inputs. Input fields follow the saved declarations and include any defaults. The backend checks readiness and inputs before admitting the run.
+
+The execution dialog shows ordered node progress and the final output or failure. Close it to keep editing and use **View run** to reopen it. Canvas badges apply while the editor matches the executed revision. The dialog polls once per second while a run is active. If reading status fails, use **Retry status**.
+
+### Local execution API
+
+`POST /api/executions` takes `{ blueprintId, blueprintRevision, workspaceId, workspaceRevision, inputs }`. Both IDs are UUIDs and revisions are positive safe integers. `inputs` is an object of string values keyed by variable name. Use `{}` when supplying no overrides. Omission uses a declared default or an empty optional value. An explicit empty string overrides a default. Required values must contain nonblank text.
+
+Admission returns `202` with `{ id }` and a `Location` header. The API reads the current saved revision and rejects a revision mismatch. `GET /api/executions/:id` returns the pinned blueprint and workspace identities, execution status and timestamps, ordered node states, and final output or sanitized failure when available. Run and node statuses are `pending`, `running`, `completed`, `failed` and `cancelled`. Nodes can also be `skipped`. Polling responses exclude workspace paths, runtime inputs and intermediate output.
+
+Request errors include `statusCode`, `error`, `code` and `message`. Readiness and input errors include an `issues` array. Invalid requests return `400`, missing resources `404`, revision conflicts or an occupied execution slot `409`, and readiness, input or directory errors `422`. The API applies the local host, origin and JSON protections used by the document and workspace APIs.
+
+The server allows one active run and retains the 20 most recent terminal runs in memory. An execution ID returns `404` after eviction or restart. The editor keeps its current execution ID in tab memory. Starting a run authorizes the application to use Codex within the selected directory under the configured Codex sandbox. Keep the loopback API in a trusted local environment.
+
+Run `npm run test:integration -- backend/test/executions.integration.test.ts` for direct API checks and `npm run test:e2e -- e2e/execution.spec.ts` for the editor workflow. The isolated production-build test launcher uses the simulated Codex App Server. No credentials or model calls are needed.
+
 ## Codex smoke test
 
 The [backend Codex integration](docs/adr/0005-codex-app-server.md) is available programmatically. The editor cannot run workflows yet.
@@ -201,7 +219,7 @@ Run commands from the repository root. Before the first headless browser run, in
 
 - **Continuous integration.** The [Quality workflow](.github/workflows/quality.yml) runs `npm run verify` on pushes and pull requests. It uploads available Playwright reports and test results when verification fails.
 - **Architectural enforcement.** [Dependency Cruiser](.dependency-cruiser.js) checks resolved imports across workspaces and modules. [ESLint](eslint.config.js) restricts direct store access, public exports and HTTP calls. Reviewers check that each piece of state has one owner.
-- **Runtime verification.** Fastify injection defaults to in-memory SQLite. Persistence tests create and remove unique temporary directories. Playwright starts the production build with a fresh temporary SQLite directory per server run. The [test launcher](e2e/server.mjs) overrides `TETRASTAR_DATA_DIR` before server startup and removes that directory on exit. Use distinct document names across parallel scenarios. Run `npm run test:e2e -- e2e/documents.spec.ts` for the document workflows and inspect the screenshots under `test-results/`. The [smoke test](e2e/smoke.spec.ts) checks the health response and visible connection status, and fails on browser or network errors. Changes to other behavior need their own direct checks.
+- **Runtime verification.** Fastify injection defaults to in-memory SQLite. Persistence tests create and remove unique temporary directories. Playwright starts the production build with a fresh temporary SQLite directory per server run. The [test launcher](e2e/server.mjs) creates an isolated database and removes its directory on exit. Use distinct document names across parallel scenarios. Run `npm run test:e2e -- e2e/documents.spec.ts` for the document workflows and inspect the screenshots under `test-results/`. The [smoke test](e2e/smoke.spec.ts) checks the health response and visible connection status, and fails on browser or network errors. Changes to other behavior need their own direct checks.
 
 ## Repository-local agent skills
 

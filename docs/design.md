@@ -46,3 +46,9 @@ Open a menu below the header control. Show folder icons, workspace names and can
 Reuse [Base Nova controls](../frontend/src/shared/components/ui/) and keep variants with their component. Use `IconButton` inside a `TooltipProvider` for labeled icon actions. Associate fields with labels, preserve visible focus and disabled states, and return focus to a useful target when controls disappear. Aim for 4.5:1 text contrast and 3:1 for focus indicators.
 
 Run `npm run dev` and open [the playground](http://127.0.0.1:5173/?ui) on the configured Vite port. Its theme switch affects only this development preview. Update the [examples](../frontend/src/app/Playground.tsx) with shared changes. Check the real editor with keyboard and pointer, long values, connected nodes and a narrow desktop viewport at multiple zoom levels.
+
+## Blueprint execution
+
+Place Run beside the document controls and reuse the header workspace selector. For a new or edited blueprint, show a save confirmation before opening the input form. Show the pinned blueprint revision and chosen workspace in the form. Display validation near the corresponding field or node.
+
+Keep progress and results in a dismissible dialog with an ordered list of node states. Use text labels and semantic badge colors. Show the same node states on the canvas while it matches the run's saved revision. Keep View run available when the dialog is closed. Display final output as selectable plain text with preserved whitespace and an explicit empty state.

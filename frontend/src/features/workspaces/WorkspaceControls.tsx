@@ -1,4 +1,4 @@
-import { useEffect, useId, useReducer, useRef, useState } from "react";
+import { useId, useRef, useState } from "react";
 import {
   Folder,
   FolderOpen,
@@ -32,15 +32,13 @@ import {
 import { Input } from "@/shared/components/ui/input";
 import { Label } from "@/shared/components/ui/label";
 import {
-  listWorkspaces,
   chooseDirectory,
-  checkDirectory,
   saveWorkspace,
   deleteWorkspace,
   WorkspaceError,
   type Workspace,
 } from "./api/workspaces";
-import { registry, initialRegistry } from "./registry";
+import { useWorkspaceRegistry } from "./selection";
 
 type Operation =
   { kind: "register" } | { kind: "edit" | "delete"; target: Workspace };
@@ -187,44 +185,17 @@ function WorkspaceForm({
 }
 
 export function WorkspaceControls() {
-  const [state, dispatch] = useReducer(registry, initialRegistry);
+  const { state, dispatch } = useWorkspaceRegistry();
   const [dialog, setDialog] = useState<Operation | { kind: "manage" } | null>(
     null,
   );
   const trigger = useRef<HTMLButtonElement>(null);
   const menuHeading = useId();
   const [pending, setPending] = useState(false);
-  const { generation, rows, selected, loading, failed } = state;
+  const { rows, selected, loading, failed } = state;
   const current = rows.find((row) => row.id === selected);
   const label = current?.name ?? "No workspace";
   const warning = failed || current?.status?.available === false;
-
-  useEffect(() => {
-    if (!generation) return;
-    let live = true;
-    listWorkspaces()
-      .then((items) => {
-        if (!live) return;
-        dispatch({ type: "listed", generation, rows: items });
-        for (const { id } of items) {
-          checkDirectory(id)
-            .catch(() => ({
-              available: false as const,
-              reason: "Status unknown. Refresh to retry.",
-            }))
-            .then((status) => {
-              if (live) dispatch({ type: "checked", generation, id, status });
-            })
-            .catch(console.error);
-        }
-      })
-      .catch(() => {
-        if (live) dispatch({ type: "failed", generation });
-      });
-    return () => {
-      live = false;
-    };
-  }, [generation]);
 
   const listMessage = loading ? (
     <p role="status" className="text-muted-foreground">

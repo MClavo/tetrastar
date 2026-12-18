@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { spawn } from "node:child_process";
-import { writeFileSync } from "node:fs";
+import { existsSync, writeFileSync } from "node:fs";
 import { createInterface } from "node:readline";
 import { z } from "zod";
 import capture from "./fixtures/codex-0.177.4.json" with { type: "json" };
@@ -65,6 +65,10 @@ for await (const raw of createInterface({ input: process.stdin })) {
       "tetrastar",
     );
     console.error("stderr is not protocol data");
+    if (mode === "execution-handshake") {
+      writeFileSync("execution-handshake", String(process.pid));
+      continue;
+    }
     if (mode === "bad-init") reply({});
     else reply(capture.initialize);
     continue;
@@ -261,6 +265,8 @@ for await (const raw of createInterface({ input: process.stdin })) {
           process.exit(1);
           break;
         case "wait":
+          if (mode === "execution-turn")
+            writeFileSync("execution-turn", String(process.pid));
           break;
         case "approval":
           send({
@@ -289,12 +295,23 @@ for await (const raw of createInterface({ input: process.stdin })) {
             ]),
           );
           break;
-        default:
-          send(
-            terminal("completed", [
-              { type: "agentMessage", id: "final", text: prompt },
-            ]),
-          );
+        default: {
+          const complete = () =>
+            send(
+              terminal("completed", [
+                { type: "agentMessage", id: "final", text: prompt },
+              ]),
+            );
+          if (mode === "execution-gated") {
+            writeFileSync("execution-turn", String(process.pid));
+            const timer = setInterval(() => {
+              if (!existsSync("release-execution")) return;
+              clearInterval(timer);
+              complete();
+            }, 25);
+            timer.unref();
+          } else complete();
+        }
       }
       break;
     }

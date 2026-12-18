@@ -1,3 +1,4 @@
+import { createNode } from "@tetrastar/blueprints";
 import { mkdtempSync, readFileSync, realpathSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -388,3 +389,81 @@ test.each(["started", "text", "finished"])(
     }
   },
 );
+
+function executionRequest(workspaceId: string, prompt: string) {
+  return {
+    workspaceId,
+    workspaceRevision: 1,
+    inputs: {},
+    definition: {
+      nodes: {
+        in: createNode("in", "Input", 1),
+        step: { ...createNode("step", "Codex", 1), prompt },
+        out: {
+          ...createNode("out", "Output", 1),
+          template: "{{codex_1.output}}",
+        },
+      },
+      positions: {
+        in: { x: 0, y: 0 },
+        step: { x: 0, y: 0 },
+        out: { x: 0, y: 0 },
+      },
+      links: [
+        { id: "l1", source: "in", target: "step" },
+        { id: "l2", source: "step", target: "out" },
+      ],
+      issued: { Input: 1, Output: 1, Codex: 1 },
+    },
+  };
+}
+
+test("executes a blueprint through the composed workspace and Codex services", async () => {
+  const id = await register();
+  const run = await app.execution.start(executionRequest(id, "stream"));
+  if (!run.ok) throw new Error(JSON.stringify(run.failure));
+  expect(await run.completion).toMatchObject({
+    status: "completed",
+    output: "olé",
+    workspace: {
+      workspaceId: id,
+      workspaceRevision: 1,
+      workingDirectory: directory,
+    },
+  });
+});
+
+test.each(["execution-handshake", "execution-turn"])(
+  "app shutdown drains a workflow during %s",
+  async (mode) => {
+    const id = await register(mode);
+    const run = await app.execution.start(executionRequest(id, "wait"));
+    if (!run.ok) throw new Error(JSON.stringify(run.failure));
+    const pid = await vi.waitFor(() =>
+      Number(readFileSync(join(directory, mode), "utf8")),
+    );
+    await app.close();
+    expect(await run.completion).toMatchObject({
+      status: "cancelled",
+      nodes: [
+        { status: "completed" },
+        { status: "cancelled" },
+        { status: "skipped" },
+      ],
+    });
+    expect(() => process.kill(pid, 0)).toThrow();
+  },
+);
+
+test("rejects a stale expected workspace before launching a fresh Codex session", async () => {
+  const id = await register();
+  await expect(
+    app.codex.open(id, {
+      expectedWorkspace: {
+        workspaceId: id,
+        workspaceRevision: 2,
+        workingDirectory: directory,
+      },
+    }),
+  ).rejects.toMatchObject({ code: "workspace" });
+});

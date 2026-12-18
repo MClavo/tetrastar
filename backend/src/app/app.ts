@@ -7,6 +7,11 @@ import {
 } from "../modules/blueprints/index.ts";
 import { codexService } from "../modules/codex/index.ts";
 import {
+  executionRoutes,
+  executionService,
+  nodeExecutors,
+} from "../modules/execution/index.ts";
+import {
   chooseNativeDirectory,
   resolveDirectory,
   sqliteWorkspaceRepository,
@@ -36,6 +41,10 @@ export function buildApp(
       workspaces.resolveExecutionContext,
       codexOptions,
     );
+    const execution = executionService(
+      workspaces.resolveExecutionContext,
+      nodeExecutors((id, options) => codex.open(id, options)),
+    );
     app.get("/api/health", () => ({ status: "ok" }));
     const registeredApp = app
       .register(
@@ -56,10 +65,22 @@ export function buildApp(
           done();
         },
         { workspaces },
-      );
-    app.addHook("onClose", () => Promise.resolve(database.close()));
-    app.addHook("onClose", () => codex.close());
-    return Object.assign(registeredApp, { codex });
+      )
+      .register((...[scope, , done]) => {
+        executionRoutes(scope, blueprints, execution);
+        done();
+      });
+    app.addHook("onClose", async () => {
+      const results = await Promise.allSettled([
+        execution.close(),
+        codex.close(),
+      ]);
+      database.close();
+      for (const result of results) {
+        if (result.status === "rejected") throw result.reason;
+      }
+    });
+    return Object.assign(registeredApp, { codex, execution });
   } catch (error) {
     database.close();
     throw error;

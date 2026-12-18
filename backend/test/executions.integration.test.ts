@@ -1,0 +1,278 @@
+import { mkdtemp, realpath, rm, rmdir, writeFile } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { createNode, schemaVersion } from "@tetrastar/blueprints";
+import { afterEach, beforeEach, expect, test } from "vitest";
+import { z } from "zod";
+import { buildApp } from "../src/app/app.ts";
+
+let directory: string;
+let app: ReturnType<typeof buildApp>;
+const identity = z.object({ id: z.uuid(), revision: z.number() });
+const accepted = z.object({ id: z.uuid() });
+
+beforeEach(async () => {
+  directory = await realpath(
+    await mkdtemp(join(tmpdir(), "tetrastar-execution-api-")),
+  );
+  app = buildApp(":memory:", undefined, {
+    executable: process.execPath,
+    args: [join(import.meta.dirname, "codex-server.ts"), "execution-gated"],
+  });
+});
+
+afterEach(async () => {
+  try {
+    await app.close();
+  } finally {
+    await rm(directory, { recursive: true, force: true });
+  }
+});
+
+function draft(prompt?: string) {
+  const input = {
+    ...createNode("input", "Input", 1),
+    variables: [
+      {
+        name: "task",
+        description: "",
+        required: true,
+        defaultValue: "default",
+      },
+    ],
+  };
+  const output = {
+    ...createNode("output", "Output", 1),
+    template:
+      prompt === undefined
+        ? "Final {{input_1.task}}"
+        : "Final {{codex_1.output}}",
+  };
+  const nodes =
+    prompt === undefined
+      ? [input, output]
+      : [input, { ...createNode("codex", "Codex", 1), prompt }, output];
+  return {
+    name: "Execution blueprint",
+    schemaVersion,
+    definition: {
+      nodes: Object.fromEntries(nodes.map((node) => [node.id, node])),
+      positions: Object.fromEntries(
+        nodes.map(({ id }) => [id, { x: 0, y: 0 }]),
+      ),
+      issued: { Input: 1, Output: 1, Codex: 1 },
+      links: nodes.slice(1).map(({ id }, index) => ({
+        id: "link-" + id,
+        source: nodes[index]?.id,
+        target: id,
+      })),
+    },
+  };
+}
+
+async function setup(document = draft()) {
+  const blueprint = identity.parse(
+    (
+      await app.inject({
+        method: "POST",
+        url: "/api/blueprints",
+        payload: document,
+      })
+    ).json(),
+  );
+  const workspace = identity.parse(
+    (
+      await app.inject({
+        method: "POST",
+        url: "/api/workspaces",
+        payload: { name: "Test", rootPath: directory },
+      })
+    ).json(),
+  );
+  return {
+    blueprintId: blueprint.id,
+    blueprintRevision: blueprint.revision,
+    workspaceId: workspace.id,
+    workspaceRevision: workspace.revision,
+    inputs: {},
+  };
+}
+
+async function start(payload: object) {
+  return app.inject({ method: "POST", url: "/api/executions", payload });
+}
+
+async function state(id: string) {
+  const response = await app.inject(`/api/executions/${id}`);
+  expect(response.statusCode).toBe(200);
+  expect(response.headers["cache-control"]).toBe("no-store");
+  return response.json<unknown>();
+}
+
+test("admits a pinned revision, reports progress, and publishes only final output", async () => {
+  const request = await setup(draft("Echo {{input_1.task}}"));
+  const response = await start({ ...request, inputs: { task: "  sample  " } });
+  expect(response.statusCode).toBe(202);
+  const { id } = accepted.parse(response.json());
+  expect(response.headers.location).toBe("/api/executions/" + id);
+  expect(await state(id)).toMatchObject({
+    blueprint: { id: request.blueprintId, revision: 1 },
+    workspace: { id: request.workspaceId, revision: 1 },
+    status: "running",
+  });
+  await expect
+    .poll(() => state(id))
+    .toMatchObject({
+      nodes: [
+        { status: "completed" },
+        { status: "running" },
+        { status: "pending" },
+      ],
+    });
+  const busy = await start(request);
+  expect(busy.statusCode).toBe(409);
+  expect(busy.json()).toMatchObject({ code: "execution_busy" });
+  const modified = await app.inject({
+    method: "PUT",
+    url: "/api/blueprints/" + request.blueprintId,
+    payload: { ...draft(), expectedRevision: 1 },
+  });
+  expect(modified.statusCode).toBe(200);
+  await writeFile(join(directory, "release-execution"), "");
+  await expect
+    .poll(() => state(id))
+    .toMatchObject({
+      status: "completed",
+      output: "Final Echo   sample  ",
+      nodes: [
+        { status: "completed" },
+        { status: "completed" },
+        { status: "completed" },
+      ],
+    });
+  const snapshot = await state(id);
+  expect(snapshot).not.toHaveProperty("workspace.workingDirectory");
+  expect(snapshot).not.toHaveProperty("nodes.1.output");
+  expect(snapshot).not.toHaveProperty("inputs");
+});
+
+test("returns typed validation, local protection, revision and lookup errors", async () => {
+  const request = await setup();
+  const base = "/api/executions";
+  const missing = "00000000-0000-4000-8000-000000000001";
+  function error(
+    response: Awaited<ReturnType<typeof start>>,
+    statusCode: number,
+    code: string,
+  ) {
+    expect(response.statusCode).toBe(statusCode);
+    expect(response.json()).toMatchObject({
+      statusCode,
+      code,
+    });
+  }
+  error(await start({ ...request, definition: {} }), 400, "invalid_request");
+  error(
+    await start({ ...request, workspaceRevision: 0 }),
+    400,
+    "invalid_request",
+  );
+  error(await start({ ...request, inputs: undefined }), 400, "invalid_request");
+  error(
+    await start({ ...request, inputs: { task: 1 } }),
+    422,
+    "invalid_inputs",
+  );
+  const blank = await start({ ...request, inputs: { task: " " } });
+  error(blank, 422, "invalid_inputs");
+  expect(blank.json()).toMatchObject({
+    issues: [{ code: "blank_required", variable: "task" }],
+  });
+  error(
+    await start({ ...request, blueprintRevision: 2 }),
+    409,
+    "blueprint_changed",
+  );
+  error(
+    await start({ ...request, workspaceRevision: 2 }),
+    409,
+    "workspace_changed",
+  );
+  error(
+    await start({ ...request, blueprintId: missing }),
+    404,
+    "blueprint_missing",
+  );
+  error(
+    await start({ ...request, workspaceId: missing }),
+    404,
+    "workspace_missing",
+  );
+  error(await app.inject(base + "/bad"), 400, "invalid_request");
+  error(await app.inject(base + "/" + missing), 404, "execution_missing");
+  error(
+    await app.inject({
+      url: base + "/" + missing,
+      headers: { origin: "http://example.test" },
+    }),
+    403,
+    "forbidden",
+  );
+  error(
+    await app.inject({ method: "POST", url: base, payload: "text" }),
+    415,
+    "unsupported_media_type",
+  );
+  await rmdir(directory);
+  error(await start(request), 422, "workspace_unavailable");
+  const doc = draft();
+  doc.definition.links = [];
+  const updated = await app.inject({
+    method: "PUT",
+    url: "/api/blueprints/" + request.blueprintId,
+    payload: { ...doc, expectedRevision: 1 },
+  });
+  expect(updated.statusCode).toBe(200);
+  error(await start({ ...request, blueprintRevision: 2 }), 422, "not_ready");
+});
+
+test("reports a Codex failure and skips downstream work", async () => {
+  const request = await setup(draft("fail"));
+  const { id } = accepted.parse((await start(request)).json());
+  await expect
+    .poll(() => state(id))
+    .toMatchObject({
+      status: "failed",
+      failure: { code: "node_failed", nodeId: "codex", reason: "codex" },
+      nodes: [
+        { status: "completed" },
+        { status: "failed" },
+        { status: "skipped" },
+      ],
+    });
+});
+
+test("retains twenty completed executions and isolates app instances", async () => {
+  const request = await setup();
+  const ids = [];
+  for (let index = 0; index < 21; index++) {
+    const { id } = accepted.parse((await start(request)).json());
+    ids.push(id);
+    await expect
+      .poll(() => state(id))
+      .toMatchObject({
+        status: "completed",
+        output: "Final default",
+      });
+  }
+  expect((await app.inject("/api/executions/" + ids[0])).statusCode).toBe(404);
+  expect((await app.inject("/api/executions/" + ids[1])).statusCode).toBe(200);
+  const other = buildApp();
+  try {
+    expect((await other.inject("/api/executions/" + ids[20])).statusCode).toBe(
+      404,
+    );
+  } finally {
+    await other.close();
+  }
+});
