@@ -9,7 +9,7 @@ import {
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { createNode, schemaVersion } from "@tetrastar/blueprints";
-import { afterEach, beforeEach, expect, test } from "vitest";
+import { afterEach, assert, beforeEach, expect, test } from "vitest";
 import { z } from "zod";
 import { buildApp } from "../src/app/app.ts";
 
@@ -368,6 +368,30 @@ test("cancels execution before draining an outstanding HTTP request", async () =
   const drained = await response;
   expect(drained.status).toBe(200);
   expect(await drained.json()).toMatchObject([{ id: request.workspaceId }]);
+});
+
+test("keeps retained execution snapshots immutable across service and HTTP reads", async () => {
+  const request = await setup();
+  const { id } = accepted.parse((await start(request)).json());
+  await expect.poll(() => app.execution.current()).toBeUndefined();
+
+  const snapshot = app.execution.get(id);
+  const firstNode = snapshot?.nodes[0];
+  assert(snapshot && firstNode);
+  const baseline = await state(id);
+  expect(baseline).toMatchObject({
+    status: "completed",
+    nodes: [{ status: "completed" }, { status: "completed" }],
+  });
+
+  const changed = Reflect.set(firstNode, "status", "failed");
+  expect(await state(id)).toEqual(baseline);
+  expect(changed).toBe(false);
+  expect(Object.isFrozen(snapshot)).toBe(true);
+  expect(Object.isFrozen(snapshot.blueprint)).toBe(true);
+  expect(Object.isFrozen(snapshot.workspace)).toBe(true);
+  expect(Object.isFrozen(snapshot.nodes)).toBe(true);
+  expect(snapshot.nodes.every(Object.isFrozen)).toBe(true);
 });
 
 test("retains twenty completed executions and isolates app instances", async () => {

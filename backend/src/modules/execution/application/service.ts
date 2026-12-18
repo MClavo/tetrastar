@@ -8,6 +8,7 @@ import type {
   AdmissionFailure,
   ExecutionSnapshot,
   ExecutionWorkspace,
+  NodeSnapshot,
 } from "../domain/runtime.ts";
 import type { NodeExecutors } from "./executors.ts";
 import { sequentialRun } from "./runner.ts";
@@ -26,30 +27,48 @@ export type ExecutionRequest = Readonly<{
 
 type BlueprintRevision = Readonly<{ id: string; revision: number }>;
 
+type PublicNodeSnapshot = Readonly<
+  Pick<NodeSnapshot, "id" | "type" | "referenceKey" | "status"> & {
+    startedAt: NodeSnapshot["startedAt"];
+    endedAt: NodeSnapshot["endedAt"];
+    failure: NodeSnapshot["failure"];
+  }
+>;
+
+type PublicExecutionSnapshot = Omit<ExecutionSnapshot, "workspace" | "nodes"> &
+  Readonly<{
+    blueprint: BlueprintRevision;
+    workspace: Readonly<{ id: string; revision: number }>;
+    nodes: readonly PublicNodeSnapshot[];
+  }>;
+
 function publicSnapshot(
   snapshot: ExecutionSnapshot,
   blueprint: BlueprintRevision,
-) {
+): PublicExecutionSnapshot {
   const { workspace, nodes, ...state } = snapshot;
-  return {
+  return Object.freeze({
     ...state,
     blueprint,
-    workspace: {
+    workspace: Object.freeze({
       id: workspace.workspaceId,
       revision: workspace.workspaceRevision,
-    },
-    nodes: nodes.map(
-      ({ id, type, referenceKey, status, startedAt, endedAt, failure }) => ({
-        id,
-        type,
-        referenceKey,
-        status,
-        startedAt,
-        endedAt,
-        failure,
-      }),
+    }),
+    nodes: Object.freeze(
+      nodes.map(
+        ({ id, type, referenceKey, status, startedAt, endedAt, failure }) =>
+          Object.freeze({
+            id,
+            type,
+            referenceKey,
+            status,
+            startedAt,
+            endedAt,
+            failure,
+          }),
+      ),
     ),
-  };
+  });
 }
 
 const terminalLimit = 20;
@@ -79,7 +98,7 @@ export function executionService(
   executors: NodeExecutors,
 ) {
   let closed = false;
-  const terminal = new Map<string, ReturnType<typeof publicSnapshot>>();
+  const terminal = new Map<string, PublicExecutionSnapshot>();
   let active: ActiveExecution | undefined;
 
   async function prepare(request: ExecutionRequest, signal: AbortSignal) {
