@@ -4,12 +4,14 @@ Tetrastar is a local application for editing blueprints and running them with Co
 
 ## Ownership
 
-- `frontend/` owns the React UI and editor interactions. For UI work, consult [the design reference](docs/design.md) and reuse [shared components](frontend/src/shared/components/ui/) and [playground examples](frontend/src/app/Playground.tsx).
+- `frontend/` owns the React UI and editor interactions. For changes affecting appearance or interaction design, consult the relevant sections of [the design reference](docs/design.md). Reuse [shared components](frontend/src/shared/components/ui/) and [playground examples](frontend/src/app/Playground.tsx) when introducing or modifying UI controls.
 - `backend/` owns the Fastify API, local resources, persistence and Codex integration.
 - `packages/blueprints/` owns blueprint data, domain rules and document validation.
 - `e2e/` exercises the built application. Root scripts coordinate all npm workspaces.
 
-Read the relevant [architecture decisions](docs/adr/), starting with [ADR 0001](docs/adr/0001-feature-oriented-modular-monolith.md) for module and state ownership. Get explicit approval before changing an accepted decision.
+Consult applicable [architecture decisions](docs/adr/) when a change affects their constraints. Use [ADR 0001](docs/adr/0001-feature-oriented-modular-monolith.md) for module boundaries, public APIs and state ownership. Do not reread decisions unrelated to the change.
+
+Get explicit approval before changing an accepted decision.
 
 ## Making changes
 
@@ -29,14 +31,14 @@ The Codex Stop hook owns final aggregate verification. Run only targeted checks 
 
 Never weaken quality gates or invoke the live Codex smoke test unless explicitly requested.
 
-## Execution efficiency
+## Exploration and execution efficiency
 
-- Keep investigation proportional to scope, risk and uncertainty.
-- Start from the provided findings, file locations and existing evidence.
-- Prefer symbol searches and focused line ranges over complete file reads.
-- Batch independent read-only operations when practical.
-- Avoid redundant investigation, checks and process polling.
-- Limit tool output to relevant diagnostics.
-- Reuse existing patterns and fixtures.
-- Keep progress updates and final summaries concise.
-- Stop once the requested outcome is achieved and required verification is delegated or completed.
+- Treat supplied findings, file locations and implementation guidance as the starting point. Validate them locally rather than rediscovering the problem.
+- Start with the affected symbols, their immediate contracts and relevant tests. Expand inspection only to resolve a concrete uncertainty or assess a material risk.
+- Prefer symbol searches and focused line ranges. Read complete files only when their overall structure is relevant.
+- Consult documentation and ADRs only when their decisions constrain the requested change. Read relevant sections rather than entire documents by default.
+- Begin implementation once the affected behavior, constraints and regression strategy are understood. Resolve remaining local questions during implementation.
+- Do not explore unrelated modules, enumerate the repository or load additional skills speculatively.
+- Batch independent reads, reuse previously inspected context and limit command output to relevant evidence.
+- Avoid redundant checks, repeated inspection and unnecessary process polling.
+- Stop once the requested outcome is achieved and required verification is completed or delegated.

@@ -1,6 +1,6 @@
 ---
 name: correct
-description: description: Prevent recurring Tetrastar agent mistakes through narrow engineering constraints. Use only for explicit recurrence prevention, not routine bug fixes or review findings.
+description: Prevent recurring Tetrastar agent mistakes through narrow engineering constraints. Use only for explicit recurrence prevention, not routine bug fixes or review findings.
 ---
 
 # Prevent recurrence
