@@ -22,7 +22,7 @@ export default defineConfig({
     screenshot: "only-on-failure",
   },
   webServer: {
-    command: "node e2e/server.mjs",
+    command: "node e2e/server.mjs --serve-ui",
     url: baseURL + "/api/health",
     reuseExistingServer: false,
     gracefulShutdown: { signal: "SIGTERM", timeout: 5000 },
