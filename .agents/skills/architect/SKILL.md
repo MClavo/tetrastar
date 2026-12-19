@@ -1,11 +1,25 @@
 ---
 name: architect
-description: Validate proposed designs or design non-trivial Tetrastar changes to module boundaries, state ownership, public APIs, domain models, execution semantics or infrastructure. Skip routine edits.
+description: Validate proposed designs or design non-trivial Tetrastar changes to product workflows, module boundaries state ownership, public APIs, domain models, execution semantics or infrastructure. Skip routine edits.
 ---
 
 # Design the change
 
 Scale design depth to the scope, uncertainty and risk of the change. Follow the exploration policy in `AGENTS.md`. Choose one mode; do not perform a full design investigation by default.
+
+## Product design prerequisite
+
+For changes that introduce or materially alter user-facing behavior, establish:
+
+- The user goal and the problem being solved.
+- The entry point, primary interaction and expected outcome.
+- The relevant information, available actions and state transitions.
+- Applicable loading, empty, failure and recovery states.
+- Observable acceptance criteria.
+
+Reuse an existing product specification when available.
+
+Separate product decisions from technical decisions. Do not silently resolve material product uncertainties through implementation assumptions.
 
 ## Design validation
 
@@ -22,7 +36,7 @@ Escalate to architectural design only if a material design question remains unre
 Use for changes with unresolved structural decisions, public contracts, cross-module invariants or material architectural risk.
 
 1. Trace the relevant path through callers, owners and tests. Read applicable decisions in `docs/adr/` and find an existing pattern that could support the change.
-2. State the required behavior, constraints and invariants. Separate confirmed requirements from assumptions and decisions the ADRs leave open.
+2. State the required behavior, constraints, invariants and observable acceptance criteria. Separate confirmed requirements from assumptions, unresolved product decisions and decisions the ADRs leave open.
 3. Compare the simplest viable design with meaningful alternatives. Explain the cost of each. Add a layer, interface or extension point only for a demonstrated need.
 4. Name the modules involved, what each owns and the direction of dependencies. Sketch concrete types and public signatures. For state changes, trace who reads and writes each value and how it stays authoritative.
 5. Walk through relevant failure modes and security implications, including what happens if untrusted input is invalid or an operation stops partway through.

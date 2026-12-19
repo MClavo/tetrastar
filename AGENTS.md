@@ -1,13 +1,14 @@
 # Tetrastar
 
-Tetrastar is a local application for editing blueprints and running them with Codex.
+Tetrastar is a local application for designing, running and monitoring agent workflows within development workspaces.
+Codex is the initial execution provider.
 
 ## Ownership
 
-- `frontend/` owns the React UI and editor interactions. For changes affecting appearance or interaction design, consult the relevant sections of [the design reference](docs/design.md). Reuse [shared components](frontend/src/shared/components/ui/) and [playground examples](frontend/src/app/Playground.tsx) when introducing or modifying UI controls.
-- `backend/` owns the Fastify API, local resources, persistence and Codex integration.
-- `packages/blueprints/` owns blueprint data, domain rules and document validation.
-- `e2e/` exercises the built application. Root scripts coordinate all npm workspaces.
+- `frontend/` owns the React UI, user interactions and presentation state. For changes affecting appearance or interaction design, consult the relevant sections of [the design reference](docs/design.md). Reuse [shared components](frontend/src/shared/components/ui/) and [playground examples](frontend/src/app/Playground.tsx).
+- `backend/` owns the Fastify API, local resources, persistence, process execution and external agent integration.
+- `e2e/` exercises the built application.
+- Root scripts coordinate all npm workspaces.
 
 Consult applicable [architecture decisions](docs/adr/) when a change affects their constraints. Use [ADR 0001](docs/adr/0001-feature-oriented-modular-monolith.md) for module boundaries, public APIs and state ownership. Do not reread decisions unrelated to the change.
 
@@ -29,7 +30,7 @@ Use `verify-tetrastar` for verification procedures and runtime acceptance.
 
 The Codex Stop hook owns final aggregate verification. Run only targeted checks necessary during implementation. Never manually duplicate the aggregate gate while the hook is active.
 
-Never weaken quality gates or invoke the live Codex smoke test unless explicitly requested.
+Never weaken quality gates or existing tests to make a task pass. Do not invoke live external agent executions during automated verification unless explicitly requested.
 
 ## Exploration and execution efficiency
 
