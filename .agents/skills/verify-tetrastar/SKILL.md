@@ -1,25 +1,42 @@
 ---
 name: verify-tetrastar
-description: Verify Tetrastar changes with repository quality gates, Vitest and Chromium. Use for runtime acceptance checks, visual inspection, failure diagnosis and evidence collection.
+description: Select and run targeted verification of Tetrastar behavior, regression tests, visual inspection and failure diagnosis. Use when runtime acceptance or verification evidence is needed.
 ---
+
+# Verify Tetrastar
 
 Work from the repository root with Node 24.12+ and installed lockfile dependencies.
 
-## Choose scope
+## Verification policy
 
-- For isolated logic or state operations, run `npm run test:unit` (`*.test.ts[x]`). For API, module or infrastructure boundaries, run `npm run test:integration` (`*.integration.test.ts[x]`). Use a fresh Fastify app, injection and teardown as in the health test.
-- `npm run check` covers formatting, lint, types, architecture, both Vitest projects and the build. Use `npm run verify` for the complete gate including Chromium. Avoid repeating checks that are already included.
-- For runtime changes, reproduce the affected behavior and assert the requested outcome. Static checks alone are insufficient. The startup smoke test covers only initial connectivity.
+The Codex Stop hook owns final aggregate verification.
 
-## Exercise the application
+- Run targeted checks during implementation only when necessary to reproduce a defect, validate behavior or resolve material uncertainty.
+- Prefer individual tests, file filters and focused scenarios over entire suites.
+- Delegate broader regression testing, static checks and builds to the Stop hook.
+- Do not repeat checks solely for final confirmation or manually run `npm run check` or `npm run verify` while the hook is active.
+- If the hook is unavailable, perform verification appropriate to the change.
+- Never weaken quality gates or invoke the live Codex smoke test unless explicitly requested.
 
-1. Install Chromium if missing with `npx playwright install --only-shell chromium` for headless runs. Use `npx playwright install chromium` for headed inspection.
-2. Run `npm run test:e2e` to build and launch the isolated Fastify application at `http://127.0.0.1:5174`. Set `E2E_PORT` in the shell to change ports. Never reuse or stop a developer server. With a display, use `npm run test:e2e:ui` to inspect actions, DOM snapshots, console and network. Restart after source edits to rebuild.
-3. For task-specific checks, add or adapt a Playwright spec in `e2e/`. Run `npm run test:e2e -- e2e/smoke.spec.ts --trace on` with the relevant filename. Use the fresh page fixture, register error listeners before navigation as in the smoke test, interact by role or label and await visible outcomes. Check console errors, uncaught exceptions, failed requests and HTTP error responses. Limit expected exceptions to the exact scenario.
-4. For visual changes, inspect the rendered page at relevant sizes whenever possible. In headless mode capture and open a screenshot using `await page.screenshot({ path: test.info().outputPath("view.png") })`. Keep useful regression tests and remove temporary probes.
+CI runs the complete verification gate on every push and pull request.
 
-## Diagnose and report
+## Select the necessary procedure
 
-Inspect `test-results/` and `npx playwright show-report playwright-report`. Open a trace with `npx playwright show-trace <trace.zip>`. Preserve needed evidence before rerunning. Separate missing binaries, blocked ports or sandbox failures from application errors using server logs and trace details.
+Read only the relevant reference sections. Do not load all references by default. Group independent required reference reads and reuse previously established evidence.
 
-Close UI and trace viewers and stop only your own commands. Playwright tears down its browser contexts and server. Report checks passed, failed, retried or skipped, observed outcomes, evidence paths and remaining limitations. Explicitly flag unavailable browser or visual inspection.
+| Need                                                                                      | Reference                                                   |
+| ----------------------------------------------------------------------------------------- | ----------------------------------------------------------- |
+| Documentation, static checks, domain or state tests, API or persistence integration tests | [Static checks and Vitest](references/static-and-vitest.md) |
+| Exploratory UI behavior, visual acceptance or playground                                  | [Browser verification](references/browser-verification.md)  |
+| Reproducible browser behavior and regression coverage                                     | [End-to-end tests](references/end-to-end.md)                |
+| Unexpected failures, sandbox restrictions or Stop hook failures                           | [Failure diagnosis](references/failure-diagnosis.md)        |
+
+For runtime changes, obtain direct evidence of the affected behavior through focused tests or runtime inspection. Static checks alone do not establish runtime correctness. Do not run every applicable check by default.
+
+## Final verification and reporting
+
+Complete a coherent implementation before triggering final verification. If the Stop hook reports failures, fix related issues together and let the hook verify the corrected implementation.
+
+Never bypass, modify, poll or manually invoke the hook to make a task pass.
+
+Report checks passed, failed or skipped, relevant evidence and remaining limitations. Distinguish confirmed results from verification delegated to the hook. Keep the report concise.
